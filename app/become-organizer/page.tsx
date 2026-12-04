@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
@@ -13,8 +13,37 @@ export default function BecomeOrganizerPage() {
   const [experience, setExperience] = useState("");
   const [motivation, setMotivation] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkAuthorization() {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
+      if (!active) return;
+
+      if (error || !user) {
+        router.replace("/login");
+        return;
+      }
+
+      setAuthorized(true);
+      setCheckingAuth(false);
+    }
+
+    checkAuthorization();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,54 +52,82 @@ export default function BecomeOrganizerPage() {
     setSuccess(false);
     setLoading(true);
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      router.push("/login");
-      return;
-    }
+      if (authError || !user) {
+        router.replace("/login");
+        return;
+      }
 
-    const { data: existing, error: checkError } = await supabase
-      .from("organizer_applications")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("status", "pending")
-      .maybeSingle();
+      const { data: approved } = await supabase
+        .from("approved_organizers")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    if (checkError) {
-      setError(checkError.message);
-      setLoading(false);
-      return;
-    }
+      if (approved) {
+        setError("Ты уже являешься одобренным организатором.");
+        return;
+      }
 
-    if (existing) {
-      setError("У тебя уже есть заявка на рассмотрении.");
-      setLoading(false);
-      return;
-    }
+      const { data: existing, error: checkError } = await supabase
+        .from("organizer_applications")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("status", "pending")
+        .maybeSingle();
 
-    const { error: insertError } = await supabase
-      .from("organizer_applications")
-      .insert({
-        user_id: user.id,
-        organization: organization.trim(),
-        experience: experience.trim(),
-        motivation: motivation.trim(),
-      });
+      if (checkError) {
+        setError(checkError.message);
+        return;
+      }
 
-    if (insertError) {
-      setError(insertError.message);
-    } else {
+      if (existing) {
+        setError("У тебя уже есть заявка на рассмотрении.");
+        return;
+      }
+
+      const { error: insertError } = await supabase
+        .from("organizer_applications")
+        .insert({
+          user_id: user.id,
+          organization: organization.trim(),
+          experience: experience.trim(),
+          motivation: motivation.trim(),
+        });
+
+      if (insertError) {
+        setError(insertError.message);
+        return;
+      }
+
       setSuccess(true);
       setOrganization("");
       setExperience("");
       setMotivation("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Что-то пошло не так."
+      );
+    } finally {
+      setLoading(false);
     }
+  }
 
-    setLoading(false);
+  if (checkingAuth) {
+    return (
+      <main className="min-h-screen bg-[#090d18] flex items-center justify-center text-white">
+        <p className="text-gray-400">Проверяем авторизацию...</p>
+      </main>
+    );
+  }
+
+  if (!authorized) {
+    return null;
   }
 
   return (
@@ -134,7 +191,7 @@ export default function BecomeOrganizerPage() {
           >
             <div>
               <label className="block text-sm font-medium mb-2">
-                Организация или MUN-клуб\Школьный клуб
+                Организация или MUN-клуб / Школьный клуб
               </label>
               <input
                 required

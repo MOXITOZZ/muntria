@@ -14,38 +14,33 @@ export default function Navbar() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [isOrganizer, setIsOrganizer] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   async function loadAccess(userId: string) {
-    const [organizerResult, adminResult] = await Promise.all([
-      supabase
-        .from("approved_organizers")
-        .select("user_id")
-        .eq("user_id", userId)
-        .maybeSingle(),
+    const { data, error } = await supabase
+      .from("platform_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "platform_admin")
+      .maybeSingle();
 
-      supabase
-        .from("platform_roles")
-        .select("role")
-        .eq("user_id", userId)
-        .maybeSingle(),
-    ]);
-
-    setIsOrganizer(!!organizerResult.data);
-    setIsAdmin(adminResult.data?.role === "platform_admin");
+    setIsAdmin(!error && data?.role === "platform_admin");
   }
 
   useEffect(() => {
+    let active = true;
+
     async function checkUser() {
       const { data } = await supabase.auth.getUser();
+
+      if (!active) return;
 
       if (data.user) {
         setUserEmail(data.user.email ?? null);
         await loadAccess(data.user.id);
       }
 
-      setChecked(true);
+      if (active) setChecked(true);
     }
 
     checkUser();
@@ -58,16 +53,19 @@ export default function Navbar() {
       setUserEmail(user?.email ?? null);
 
       if (user) {
+        setIsAdmin(false);
         loadAccess(user.id);
       } else {
-        setIsOrganizer(false);
         setIsAdmin(false);
       }
 
       setChecked(true);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const labels = {
@@ -76,8 +74,6 @@ export default function Navbar() {
       login: "Войти",
       logout: "Выйти",
       loggingOut: "Выходим...",
-      organizer: "Стать организатором",
-      organizerPanel: "Кабинет организатора",
       admin: "Админ-панель",
     },
     kz: {
@@ -85,8 +81,6 @@ export default function Navbar() {
       login: "Кіру",
       logout: "Шығу",
       loggingOut: "Шығу...",
-      organizer: "Ұйымдастырушы болу",
-      organizerPanel: "Ұйымдастырушы кабинеті",
       admin: "Әкімші панелі",
     },
     en: {
@@ -94,13 +88,11 @@ export default function Navbar() {
       login: "Sign in",
       logout: "Sign out",
       loggingOut: "Signing out...",
-      organizer: "Become an organizer",
-      organizerPanel: "Organizer Center",
       admin: "Admin Panel",
     },
   };
 
-  const text = labels[language];
+  const text = labels[language] ?? labels.en;
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -114,7 +106,6 @@ export default function Navbar() {
     }
 
     setUserEmail(null);
-    setIsOrganizer(false);
     setIsAdmin(false);
     router.push("/");
     router.refresh();
@@ -150,26 +141,12 @@ export default function Navbar() {
                 {text.profile}
               </Link>
 
-              {isAdmin ? (
+              {isAdmin && (
                 <Link
                   href="/admin"
                   className="text-sm font-semibold text-amber-400 hover:text-amber-300"
                 >
                   {text.admin}
-                </Link>
-              ) : isOrganizer ? (
-                <Link
-                  href="/organizer"
-                  className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
-                >
-                  {text.organizerPanel}
-                </Link>
-              ) : (
-                <Link
-                  href="/become-organizer"
-                  className="text-sm text-emerald-400 hover:text-emerald-300"
-                >
-                  {text.organizer}
                 </Link>
               )}
 
@@ -184,21 +161,12 @@ export default function Navbar() {
           )}
 
           {checked && !userEmail && (
-            <>
-              <Link
-                href="/become-organizer"
-                className="text-sm text-emerald-400 hover:text-emerald-300"
-              >
-                {text.organizer}
-              </Link>
-
-              <Link
-                href="/login"
-                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"
-              >
-                {text.login}
-              </Link>
-            </>
+            <Link
+              href="/login"
+              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"
+            >
+              {text.login}
+            </Link>
           )}
 
           <select
