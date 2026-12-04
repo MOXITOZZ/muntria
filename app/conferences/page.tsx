@@ -2,9 +2,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "../i18n/LanguageProvider";
 import Navbar from "../components/Navbar";
+import { supabase } from "../../lib/supabase";
 
 const conferences = [
   {
@@ -45,6 +46,36 @@ const conferences = [
 export default function ConferencesPage() {
   const { t } = useLanguage();
   const [filter, setFilter] = useState("All");
+  const [isApprovedOrganizer, setIsApprovedOrganizer] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    async function checkOrganizerPermission() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setIsApprovedOrganizer(false);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("approved_organizers")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Organizer permission check failed:", error.message);
+        setIsApprovedOrganizer(false);
+        return;
+      }
+
+      setIsApprovedOrganizer(!!data);
+    }
+
+    checkOrganizerPermission();
+  }, []);
 
   const filtered = conferences.filter(
     (conference) =>
@@ -74,6 +105,39 @@ export default function ConferencesPage() {
         <p className="mt-5 max-w-2xl text-gray-400">
           {t("conferenceDescription")}
         </p>
+
+        {/* Organizer invitation: only for users without permission */}
+        {isApprovedOrganizer === false && (
+          <div className="relative mt-10 overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-r from-blue-950/70 via-[#111827] to-[#111827] p-7 sm:p-9">
+            <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
+
+            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+              <div className="max-w-2xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
+                  MUNTRIA ORGANIZER PROGRAM
+                </p>
+
+                <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
+                  Организуете MUN?
+                </h2>
+
+                <p className="mt-3 text-sm leading-7 text-gray-400 sm:text-base">
+                  Создайте свою конференцию и присоединитесь к
+                  сообществу организаторов MUNTRIA. Подайте заявку,
+                  пройдите проверку и получите доступ к управлению
+                  конференциями.
+                </p>
+              </div>
+
+              <Link
+                href="/become-organizer"
+                className="shrink-0 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+              >
+                Стать организатором →
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="mt-10 flex flex-wrap gap-3">
           {filters.map((item) => (
