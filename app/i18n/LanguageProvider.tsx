@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 import { translations } from "./translations";
 import type { Language, TranslationKey } from "./translations";
+export const dynamic = "force-dynamic";
 
 type LanguageContextType = {
   language: Language;

@@ -1,6 +1,8 @@
 
+"use client";
+
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import { translations } from "../../i18n/translations";
 
@@ -37,20 +39,27 @@ const conferences = [
   },
 ];
 
-type Props = {
-  params: Promise<{ slug: string }>;
-};
-
-export default async function ConferenceDetailPage({ params }: Props) {
-  const { slug } = await params;
-
-  const conference = conferences.find((item) => item.slug === slug);
-
-  if (!conference) {
-    notFound();
-  }
+export default function ConferenceDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const conference = conferences.find(
+    (item) => item.slug === params.slug
+  );
 
   const t = translations.ru;
+
+  if (!conference) {
+    return (
+      <main className="min-h-screen bg-[#080d18] text-white">
+        <Navbar />
+        <div className="mx-auto max-w-5xl px-6 py-20">
+          <h1 className="text-3xl font-bold">Conference not found</h1>
+          <Link href="/conferences" className="mt-6 inline-block text-blue-400">
+            Back to conferences
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#080d18] text-white">
