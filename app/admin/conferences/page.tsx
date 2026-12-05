@@ -177,7 +177,10 @@ export default function AdminConferencesPage() {
     newStatus: string
   ) {
     const messages: Record<string, string> = {
-      published: "Одобрить и опубликовать эту конференцию?",
+      published:
+        conference.status === "draft"
+          ? "Вернуть эту конференцию в опубликованные?"
+          : "Одобрить и опубликовать эту конференцию?",
       rejected: "Отклонить заявку на эту конференцию?",
       draft: "Снять конференцию с публикации и вернуть в черновики?",
     };
@@ -204,6 +207,11 @@ export default function AdminConferencesPage() {
       return;
     }
 
+    const updatedConference = {
+      ...conference,
+      status: newStatus,
+    };
+
     setSuccess(
       newStatus === "published"
         ? "Конференция успешно опубликована."
@@ -213,7 +221,7 @@ export default function AdminConferencesPage() {
     );
 
     if (selected?.id === conference.id) {
-      setSelected({ ...conference, status: newStatus });
+      setSelected(updatedConference);
     }
 
     await loadConferences();
@@ -458,6 +466,16 @@ export default function AdminConferencesPage() {
                       </button>
                     )}
 
+                    {conference.status === "draft" && (
+                      <button
+                        disabled={processingId === conference.id}
+                        onClick={() => updateStatus(conference, "published")}
+                        className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold hover:bg-emerald-500 disabled:opacity-50 transition"
+                      >
+                        Опубликовать
+                      </button>
+                    )}
+
                     <button
                       disabled={processingId === conference.id}
                       onClick={() => deleteConference(conference)}
@@ -578,6 +596,16 @@ export default function AdminConferencesPage() {
                   className="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 px-5 py-3 text-sm hover:bg-amber-500/20 disabled:opacity-50"
                 >
                   Снять с публикации
+                </button>
+              )}
+
+              {selected.status === "draft" && (
+                <button
+                  disabled={processingId === selected.id}
+                  onClick={() => updateStatus(selected, "published")}
+                  className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Опубликовать конференцию
                 </button>
               )}
 
