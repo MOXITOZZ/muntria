@@ -7,87 +7,210 @@ import { useLanguage } from "../i18n/LanguageProvider";
 import Navbar from "../components/Navbar";
 import { supabase } from "../../lib/supabase";
 
-const conferences = [
-  {
-    slug: "pavlodar-mun-2027",
-    name: "Pavlodar MUN 2027",
-    host: "NIS Pavlodar",
-    date: "February 14–15, 2027",
-    location: "Pavlodar, Kazakhstan",
-    format: "Offline",
-    committees: 5,
-    description:
-      "A Model United Nations conference bringing together young diplomats in Pavlodar.",
-  },
-  {
-    slug: "central-asia-youth-mun",
-    name: "Central Asia Youth MUN",
-    host: "Demo MUN Club",
-    date: "March 20–22, 2027",
-    location: "Almaty, Kazakhstan",
-    format: "Hybrid",
-    committees: 8,
-    description:
-      "A regional MUN conference focused on international cooperation and global challenges.",
-  },
-  {
-    slug: "global-online-mun",
-    name: "Global Online MUN",
-    host: "Demo MUN Community",
-    date: "April 10–11, 2027",
-    location: "Online",
-    format: "Online",
-    committees: 6,
-    description:
-      "An online conference connecting delegates from different countries.",
-  },
-];
+type Conference = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  city: string | null;
+  country: string | null;
+  venue: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  language: string | null;
+  format: string | null;
+  status: string;
+};
+
+type OrganizerStatus =
+  | "loading"
+  | "not_organizer"
+  | "pending"
+  | "approved";
 
 export default function ConferencesPage() {
   const { t } = useLanguage();
+
   const [filter, setFilter] = useState("All");
-  const [isApprovedOrganizer, setIsApprovedOrganizer] = useState<boolean | null>(null);
+  const [organizerStatus, setOrganizerStatus] =
+    useState<OrganizerStatus>("loading");
+
+  const [conferences, setConferences] = useState<Conference[]>([]);
+  const [loadingConferences, setLoadingConferences] = useState(true);
+  const [conferenceError, setConferenceError] = useState("");
 
   useEffect(() => {
-    async function checkOrganizerPermission() {
+    let active = true;
+
+    async function loadConferences() {
+      setLoadingConferences(true);
+      setConferenceError("");
+
+      const { data, error } = await supabase
+        .from("conferences")
+        .select(
+          "id, slug, name, description, city, country, venue, start_date, end_date, language, format, status"
+        )
+        .eq("status", "published")
+        .order("start_date", { ascending: true });
+
+      if (!active) return;
+
+      if (error) {
+        console.error("CONFERENCES LOAD ERROR:", error);
+        setConferenceError("Не удалось загрузить конференции.");
+        setConferences([]);
+      } else {
+        setConferences(data || []);
+      }
+
+      setLoadingConferences(false);
+    }
+
+    loadConferences();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkOrganizerStatus() {
       const {
         data: { user },
+        error: authError,
       } = await supabase.auth.getUser();
 
-      if (!user) {
-        setIsApprovedOrganizer(false);
+      if (!active) return;
+
+      if (authError || !user) {
+        setOrganizerStatus("not_organizer");
         return;
       }
 
-      const { data, error } = await supabase
+      const { data: approved, error: approvedError } = await supabase
         .from("approved_organizers")
         .select("user_id")
         .eq("user_id", user.id)
         .maybeSingle();
 
-      if (error) {
-        console.error("Organizer permission check failed:", error.message);
-        setIsApprovedOrganizer(false);
+      if (!active) return;
+
+      if (approvedError) {
+        console.error(
+          "Conference organizer permission check failed:",
+          approvedError.message
+        );
+        setOrganizerStatus("not_organizer");
         return;
       }
 
-      setIsApprovedOrganizer(!!data);
+      if (approved) {
+        setOrganizerStatus("approved");
+        return;
+      }
+
+      const { data: application, error: applicationError } =
+        await supabase
+          .from("organizer_applications")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("status", "pending")
+          .maybeSingle();
+
+      if (!active) return;
+
+      if (applicationError) {
+        console.error(
+          "Conference organizer application check failed:",
+          applicationError.message
+        );
+        setOrganizerStatus("not_organizer");
+        return;
+      }
+
+      setOrganizerStatus(
+        application ? "pending" : "not_organizer"
+      );
     }
 
-    checkOrganizerPermission();
+    checkOrganizerStatus();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filtered = conferences.filter(
-    (conference) =>
-      filter === "All" || conference.format === filter
-  );
+  function getFormat(format: string | null) {
+    switch (format?.toLowerCase()) {
+      case "offline":
+        return t("offline");
+      case "online":
+        return t("onlineFormat");
+      case "hybrid":
+        return t("hybrid");
+      default:
+        return format || "MUN";
+    }
+  }
+
+  function getLocation(conference: Conference) {
+    if (conference.format?.toLowerCase() === "online") {
+      return "Online";
+    }
+
+    const parts = [conference.city, conference.country].filter(Boolean);
+
+    return parts.length > 0 ? parts.join(", ") : "Location TBA";
+  }
+
+  function formatDate(date: string | null) {
+    if (!date) return null;
+
+    const locale =
+      typeof navigator !== "undefined" &&
+      navigator.language
+        ? navigator.language
+        : "en-US";
+
+    const parsedDate = new Date(`${date}T12:00:00`);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date;
+    }
+
+    return new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(parsedDate);
+  }
+
+  function getDateRange(conference: Conference) {
+    const start = formatDate(conference.start_date);
+    const end = formatDate(conference.end_date);
+
+    if (start && end) {
+      return start === end ? start : `${start} — ${end}`;
+    }
+
+    return start || end || "Date TBA";
+  }
 
   const filters = [
     { value: "All", label: t("all") },
-    { value: "Offline", label: t("offline") },
-    { value: "Online", label: t("onlineFormat") },
-    { value: "Hybrid", label: t("hybrid") },
+    { value: "offline", label: t("offline") },
+    { value: "online", label: t("onlineFormat") },
+    { value: "hybrid", label: t("hybrid") },
   ];
+
+  const filtered = conferences.filter((conference) => {
+    if (filter === "All") return true;
+
+    return conference.format?.toLowerCase() === filter;
+  });
 
   return (
     <main className="min-h-screen bg-[#080d18] text-white">
@@ -106,8 +229,7 @@ export default function ConferencesPage() {
           {t("conferenceDescription")}
         </p>
 
-        {/* Organizer invitation: only for users without permission */}
-        {isApprovedOrganizer === false && (
+        {organizerStatus === "not_organizer" && (
           <div className="relative mt-10 overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-r from-blue-950/70 via-[#111827] to-[#111827] p-7 sm:p-9">
             <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
 
@@ -118,14 +240,13 @@ export default function ConferencesPage() {
                 </p>
 
                 <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
-                  Организуете MUN?
+                  Организуете MUN-конференции?
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-gray-400 sm:text-base">
-                  Создайте свою конференцию и присоединитесь к
-                  сообществу организаторов MUNTRIA. Подайте заявку,
-                  пройдите проверку и получите доступ к управлению
-                  конференциями.
+                  Хотите провести собственную Model United Nations
+                  конференцию? Подайте заявку на получение роли
+                  организатора конференций на MUNTRIA.
                 </p>
               </div>
 
@@ -136,6 +257,50 @@ export default function ConferencesPage() {
                 Стать организатором →
               </Link>
             </div>
+          </div>
+        )}
+
+        {organizerStatus === "pending" && (
+          <div className="mt-10 rounded-3xl border border-yellow-500/20 bg-yellow-500/5 p-7 sm:p-9">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-yellow-400">
+              MUNTRIA ORGANIZER PROGRAM
+            </p>
+
+            <h2 className="mt-3 text-2xl font-bold">
+              Заявка на рассмотрении
+            </h2>
+
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400">
+              Ты уже отправил заявку на получение роли организатора
+              конференций. Администрация MUNTRIA рассматривает её.
+              После одобрения ты сможешь создавать собственные
+              конференции.
+            </p>
+          </div>
+        )}
+
+        {organizerStatus === "approved" && (
+          <div className="mt-10 rounded-3xl border border-blue-500/20 bg-gradient-to-r from-blue-950/70 via-[#111827] to-[#111827] p-7 sm:p-9">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
+              MUNTRIA ORGANIZER PROGRAM
+            </p>
+
+            <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
+              Добро пожаловать, организатор!
+            </h2>
+
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400">
+              Твоя роль организатора конференций подтверждена.
+              Теперь ты можешь создавать собственные MUN-конференции
+              на платформе MUNTRIA.
+            </p>
+
+            <Link
+              href="/organizer/create"
+              className="mt-6 inline-flex rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+            >
+              + Создать конференцию
+            </Link>
           </div>
         )}
 
@@ -155,48 +320,79 @@ export default function ConferencesPage() {
           ))}
         </div>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((conference) => (
-            <Link
-              href={`/conferences/${conference.slug}`}
-              key={conference.slug}
-              className="group block"
-            >
-              <article className="h-full rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition duration-300 hover:-translate-y-1 hover:border-blue-500/50 hover:bg-white/[0.07]">
-                <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs text-blue-300">
-                  {conference.format === "Offline"
-                    ? t("offline")
-                    : conference.format === "Online"
-                    ? t("onlineFormat")
-                    : t("hybrid")}
-                </span>
+        {loadingConferences ? (
+          <div className="py-20 text-center text-gray-400">
+            Загружаем конференции...
+          </div>
+        ) : conferenceError ? (
+          <div className="mt-10 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-red-300">
+            {conferenceError}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-16 text-center">
+            <div className="text-4xl">🌍</div>
 
-                <h2 className="mt-6 text-xl font-bold group-hover:text-blue-300">
-                  {conference.name}
-                </h2>
+            <h2 className="mt-5 text-xl font-semibold">
+              Пока нет конференций
+            </h2>
 
-                <p className="mt-2 text-sm text-gray-400">
-                  {t("organizedBy")}: {conference.host}
-                </p>
-
-                <div className="mt-6 space-y-3 border-t border-white/10 pt-5 text-sm text-gray-300">
-                  <p>📅 {conference.date}</p>
-                  <p>📍 {conference.location}</p>
-                  <p>🏛️ {conference.committees} {t("committees")}</p>
-                </div>
-
-                <div className="mt-7 flex items-center justify-between border-t border-white/10 pt-5">
-                  <span className="text-xs text-gray-500">
-                    {t("demo")}
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-400">
+              Здесь появятся MUN-конференции после одобрения
+              администрацией MUNTRIA.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((conference) => (
+              <Link
+                href={`/conferences/${conference.slug}`}
+                key={conference.id}
+                className="group block"
+              >
+                <article className="h-full rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition duration-300 hover:-translate-y-1 hover:border-blue-500/50 hover:bg-white/[0.07]">
+                  <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs text-blue-300">
+                    {getFormat(conference.format)}
                   </span>
-                  <span className="text-sm text-blue-400">
-                    →
-                  </span>
-                </div>
-              </article>
-            </Link>
-          ))}
-        </div>
+
+                  <h2 className="mt-6 text-xl font-bold transition group-hover:text-blue-300">
+                    {conference.name}
+                  </h2>
+
+                  <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-400">
+                    {conference.description ||
+                      "Model United Nations conference."}
+                  </p>
+
+                  <div className="mt-6 space-y-3 border-t border-white/10 pt-5 text-sm text-gray-300">
+                    <p>
+                      📅 {getDateRange(conference)}
+                    </p>
+
+                    <p>
+                      📍 {getLocation(conference)}
+                    </p>
+
+                    {conference.venue && (
+                      <p>
+                        🏛️ {conference.venue}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-7 flex items-center justify-between border-t border-white/10 pt-5">
+                    <span className="text-xs text-gray-500">
+                      MUNTRIA
+                    </span>
+
+                    <span className="text-sm text-blue-400 transition group-hover:translate-x-1">
+                      Подробнее →
+                    </span>
+                  </div>
+                </article>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

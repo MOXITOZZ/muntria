@@ -14,19 +14,49 @@ type Stats = {
 };
 
 const sections = [
-  { icon: "👥", title: "Пользователи", description: "Аккаунты и профили" },
+  {
+    icon: "👥",
+    title: "Пользователи",
+    description: "Аккаунты и профили",
+  },
   {
     icon: "🛡️",
     title: "Организаторы",
     description: "Заявки, одобрение и удаление",
     href: "/admin/organizers",
   },
-  { icon: "🌐", title: "Конференции", description: "Управление MUN" },
-  { icon: "🏛️", title: "Клубы", description: "MUN-сообщества" },
-  { icon: "🎓", title: "Академия", description: "Учебные материалы" },
-  { icon: "🏆", title: "Достижения", description: "Сертификаты и награды" },
-  { icon: "📊", title: "Аналитика", description: "Активность платформы" },
-  { icon: "⚙️", title: "Настройки", description: "Безопасность и роли" },
+  {
+    icon: "🌐",
+    title: "Конференции",
+    description: "Заявки, публикация и модерация MUN",
+    href: "/admin/conferences",
+  },
+  {
+    icon: "🏛️",
+    title: "Клубы",
+    description: "Модерация, публикация и управление клубами",
+    href: "/admin/clubs",
+  },
+  {
+    icon: "🎓",
+    title: "Академия",
+    description: "Учебные материалы",
+  },
+  {
+    icon: "🏆",
+    title: "Достижения",
+    description: "Сертификаты и награды",
+  },
+  {
+    icon: "📊",
+    title: "Аналитика",
+    description: "Активность платформы",
+  },
+  {
+    icon: "⚙️",
+    title: "Настройки",
+    description: "Безопасность и роли",
+  },
 ];
 
 export default function AdminPage() {
@@ -57,9 +87,11 @@ export default function AdminPage() {
         .from("platform_roles")
         .select("role")
         .eq("user_id", user.id)
+        .eq("role", "platform_admin")
+        .limit(1)
         .maybeSingle();
 
-      if (roleError || role?.role !== "platform_admin") {
+      if (roleError || !role) {
         setLoading(false);
         return;
       }
@@ -125,6 +157,7 @@ export default function AdminPage() {
       value: stats?.total_conferences,
       icon: "🌐",
       color: "text-purple-400",
+      href: "/admin/conferences",
     },
     {
       title: "Заявки организаторов",
@@ -138,6 +171,7 @@ export default function AdminPage() {
       value: stats?.total_clubs,
       icon: "🏛️",
       color: "text-emerald-400",
+      href: "/admin/clubs",
     },
   ];
 
@@ -174,7 +208,7 @@ export default function AdminPage() {
                 className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 cursor-default"
               >
                 <span>{section.icon}</span>
-                {section.title}
+                <span>{section.title}</span>
                 <span className="ml-auto text-xs">Скоро</span>
               </div>
             )
@@ -258,7 +292,7 @@ export default function AdminPage() {
                 <Link
                   key={card.title}
                   href={card.href}
-                  className="rounded-2xl border border-amber-400/20 bg-[#111827] p-6 hover:border-amber-400/60 hover:bg-[#172033] transition cursor-pointer"
+                  className="rounded-2xl border border-white/10 bg-[#111827] p-6 hover:border-blue-400/40 hover:bg-[#172033] transition cursor-pointer"
                 >
                   {content}
                 </Link>

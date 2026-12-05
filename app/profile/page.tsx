@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
@@ -15,6 +15,7 @@ type Profile = {
   city: string | null;
   country: string | null;
   bio: string | null;
+  avatar_url: string | null;
 };
 
 type ProfileForm = {
@@ -51,6 +52,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { language, setLanguage } = useLanguage();
 
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
   const [email, setEmail] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyForm);
@@ -63,6 +66,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [error, setError] = useState("");
 
   const content = {
@@ -104,6 +108,12 @@ export default function ProfilePage() {
       clubAdmin: "Администратор клуба",
       clubMember: "Участник клуба",
       myRoles: "Мои роли",
+      avatar: "Добавить фото",
+      changeAvatar: "Изменить фото",
+      uploading: "Загрузка...",
+      avatarError: "Не удалось загрузить фотографию.",
+      invalidImage: "Выбери файл изображения.",
+      imageTooLarge: "Размер фотографии не должен превышать 5 MB.",
     },
     kz: {
       back: "← Басты бетке",
@@ -143,6 +153,12 @@ export default function ProfilePage() {
       clubAdmin: "Клуб әкімшісі",
       clubMember: "Клуб мүшесі",
       myRoles: "Менің рөлдерім",
+      avatar: "Фото қосу",
+      changeAvatar: "Фотосуретті өзгерту",
+      uploading: "Жүктелуде...",
+      avatarError: "Фотосуретті жүктеу мүмкін болмады.",
+      invalidImage: "Сурет файлын таңдаңыз.",
+      imageTooLarge: "Фотосурет көлемі 5 MB-тан аспауы керек.",
     },
     en: {
       back: "← Home",
@@ -182,6 +198,12 @@ export default function ProfilePage() {
       clubAdmin: "Club Admin",
       clubMember: "Club Member",
       myRoles: "My roles",
+      avatar: "Add photo",
+      changeAvatar: "Change photo",
+      uploading: "Uploading...",
+      avatarError: "Could not upload the photo.",
+      invalidImage: "Please select an image file.",
+      imageTooLarge: "The image must not exceed 5 MB.",
     },
   };
 
@@ -210,7 +232,6 @@ export default function ProfilePage() {
 
       setEmail(authData.user.email ?? "");
 
-      // Загружаем профиль
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
         .select("*")
@@ -238,7 +259,6 @@ export default function ProfilePage() {
         bio: loadedProfile.bio ?? "",
       });
 
-      // Проверяем Platform Admin
       const { data: adminData } = await supabase
         .from("platform_roles")
         .select("role")
@@ -250,7 +270,6 @@ export default function ProfilePage() {
 
       setPlatformAdmin(!!adminData);
 
-      // Проверяем одобренного организатора
       const { data: organizerData } = await supabase
         .from("approved_organizers")
         .select("user_id")
@@ -261,7 +280,6 @@ export default function ProfilePage() {
 
       setApprovedOrganizer(!!organizerData);
 
-      // Загружаем роли на конференциях
       const { data: roleData } = await supabase
         .from("conference_roles")
         .select("role, conference_id")
@@ -302,7 +320,6 @@ export default function ProfilePage() {
         }))
       );
 
-      // Загружаем роли в клубах
       const { data: clubData } = await supabase
         .from("club_memberships")
         .select("role, club_id")
@@ -385,6 +402,7 @@ export default function ProfilePage() {
 
     if (!authData.user) {
       router.replace("/login");
+      setSaving(false);
       return;
     }
 
@@ -415,6 +433,71 @@ export default function ProfilePage() {
     }
 
     setSaving(false);
+  }
+
+  async function uploadAvatar(file: File) {
+    setError("");
+
+    if (!file.type.startsWith("image/")) {
+      setError(t.invalidImage);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError(t.imageTooLarge);
+      return;
+    }
+
+    setAvatarUploading(true);
+
+    try {
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        router.replace("/login");
+        return;
+      }
+
+      const filePath = `${authData.user.id}/avatar`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, file, {
+          upsert: true,
+          contentType: file.type,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("avatars")
+        .getPublicUrl(filePath);
+
+      const avatarUrl = `${urlData.publicUrl}?v=${Date.now()}`;
+
+      const { data, error: updateError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: avatarUrl })
+        .eq("id", authData.user.id)
+        .select()
+        .single();
+
+      if (updateError) throw updateError;
+
+      setProfile(data as Profile);
+    } catch (err) {
+      console.error("Avatar upload error:", err);
+      setError(
+        err instanceof Error ? err.message : t.avatarError
+      );
+    } finally {
+      setAvatarUploading(false);
+
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = "";
+      }
+    }
   }
 
   async function logout() {
@@ -456,10 +539,7 @@ export default function ProfilePage() {
     return (
       <main className="min-h-screen bg-[#080d18] p-8 text-white">
         <p>{error || t.loadError}</p>
-        <Link
-          href="/login"
-          className="mt-4 inline-block text-blue-400"
-        >
+        <Link href="/login" className="mt-4 inline-block text-blue-400">
           {t.back}
         </Link>
       </main>
@@ -496,14 +576,48 @@ export default function ProfilePage() {
           {t.back}
         </Link>
 
-        <h1 className="mt-8 text-3xl font-bold">
-          {t.profile}
-        </h1>
+        <h1 className="mt-8 text-3xl font-bold">{t.profile}</h1>
 
         <section className="mt-8 rounded-3xl border border-white/10 bg-gradient-to-br from-[#14233b] to-[#101827] p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-500/20 text-4xl font-bold text-blue-300">
-              {displayName.charAt(0).toUpperCase()}
+            <div className="flex flex-col items-center gap-3">
+              <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-blue-400/40 bg-blue-500/20">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt="Avatar"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-4xl font-bold text-blue-300">
+                    {displayName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+              </div>
+
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadAvatar(file);
+                }}
+              />
+
+              <button
+                type="button"
+                disabled={avatarUploading}
+                onClick={() => avatarInputRef.current?.click()}
+                className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-50"
+              >
+                {avatarUploading
+                  ? t.uploading
+                  : profile.avatar_url
+                    ? t.changeAvatar
+                    : t.avatar}
+              </button>
             </div>
 
             <div className="flex-1">
@@ -515,9 +629,7 @@ export default function ProfilePage() {
                 {displayName}
               </h2>
 
-              <p className="mt-2 text-gray-400">
-                {email}
-              </p>
+              <p className="mt-2 text-gray-400">{email}</p>
 
               <div className="mt-4 flex flex-wrap gap-2">
                 {platformAdmin && (
@@ -588,9 +700,7 @@ export default function ProfilePage() {
 
         {editing && (
           <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <h2 className="mb-5 text-xl font-bold">
-              {t.edit}
-            </h2>
+            <h2 className="mb-5 text-xl font-bold">{t.edit}</h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm text-gray-300">
@@ -690,10 +800,7 @@ export default function ProfilePage() {
               key={item.label}
               className="rounded-2xl border border-white/10 bg-white/[0.03] p-6"
             >
-              <p className="text-sm text-gray-500">
-                {item.label}
-              </p>
-
+              <p className="text-sm text-gray-500">{item.label}</p>
               <p className="mt-3 text-lg font-semibold">
                 {item.value || t.noData}
               </p>
@@ -702,16 +809,12 @@ export default function ProfilePage() {
         </section>
 
         <section className="mt-10">
-          <h2 className="text-xl font-bold">
-            {t.upcoming}
-          </h2>
+          <h2 className="text-xl font-bold">{t.upcoming}</h2>
 
           <div className="mt-5 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
             <div className="text-4xl">🌍</div>
 
-            <h3 className="mt-4 text-lg font-semibold">
-              {t.empty}
-            </h3>
+            <h3 className="mt-4 text-lg font-semibold">{t.empty}</h3>
 
             <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
               {t.emptyText}
@@ -736,17 +839,11 @@ export default function ProfilePage() {
               key={item.label}
               className="rounded-2xl border border-white/10 bg-white/[0.03] p-6"
             >
-              <span className="text-2xl">
-                {item.icon}
-              </span>
+              <span className="text-2xl">{item.icon}</span>
 
-              <h3 className="mt-4 font-semibold">
-                {item.label}
-              </h3>
+              <h3 className="mt-4 font-semibold">{item.label}</h3>
 
-              <p className="mt-2 text-sm text-gray-500">
-                {t.soon}
-              </p>
+              <p className="mt-2 text-sm text-gray-500">{t.soon}</p>
             </div>
           ))}
         </section>

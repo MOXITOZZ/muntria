@@ -27,31 +27,63 @@ export default function CreateConferencePage() {
   const [format, setFormat] = useState("offline");
 
   useEffect(() => {
+    let active = true;
+
     async function checkAccess() {
-      const { data: { user } } = await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
+        if (!active) return;
 
-      const { data, error } = await supabase
-        .from("approved_organizers")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
+        if (authError || !user) {
+          router.replace("/login");
+          return;
+        }
 
-      if (error) {
-        setError(error.message);
+        const { data: admin, error: adminError } = await supabase
+          .from("platform_roles")
+          .select("role")
+          .eq("user_id", user.id)
+          .eq("role", "platform_admin")
+          .limit(1)
+          .maybeSingle();
+
+        if (adminError) throw adminError;
+
+        const { data: organizer, error: organizerError } =
+          await supabase
+            .from("approved_organizers")
+            .select("user_id")
+            .eq("user_id", user.id)
+            .limit(1)
+            .maybeSingle();
+
+        if (organizerError) throw organizerError;
+
+        if (!active) return;
+
+        setAuthorized(!!admin || !!organizer);
         setChecking(false);
-        return;
-      }
+      } catch (err) {
+        if (!active) return;
 
-      setAuthorized(!!data);
-      setChecking(false);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Не удалось проверить права доступа."
+        );
+        setChecking(false);
+      }
     }
 
     checkAccess();
+
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   function makeSlug(value: string) {
@@ -64,12 +96,48 @@ export default function CreateConferencePage() {
       .replace(/^-+|-+$/g, "");
   }
 
-  async function saveConference(status: "draft" | "published") {
+  async function generateUniqueSlug(value: string) {
+    const baseSlug = makeSlug(value) || "conference";
+    let slug = baseSlug;
+    let counter = 2;
+
+    while (true) {
+      const { data, error } = await supabase
+        .from("conferences")
+        .select("id")
+        .eq("slug", slug)
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) return slug;
+
+      slug = `${baseSlug}-${counter}`;
+      counter++;
+
+      if (counter > 1000) {
+        throw new Error("Не удалось создать уникальную ссылку.");
+      }
+    }
+  }
+
+  async function saveConference(status: "draft" | "pending") {
     setError("");
 
-    if (status === "published") {
-      if (!name.trim()) {
-        setError("Введи название конференции.");
+    if (!name.trim()) {
+      setError("Введи название конференции.");
+      return;
+    }
+
+    if (status === "pending") {
+      if (!description.trim()) {
+        setError("Добавь описание конференции.");
+        return;
+      }
+
+      if (!city.trim() || !country.trim()) {
+        setError("Укажи город и страну.");
         return;
       }
 
@@ -92,53 +160,48 @@ export default function CreateConferencePage() {
     setSaving(true);
 
     try {
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
       if (authError || !user) {
         throw new Error("Необходимо войти в аккаунт.");
       }
 
-      const { data: permission, error: permissionError } = await supabase
-        .from("approved_organizers")
-        .select("user_id")
+      const { data: admin, error: adminError } = await supabase
+        .from("platform_roles")
+        .select("role")
         .eq("user_id", user.id)
+        .eq("role", "platform_admin")
+        .limit(1)
         .maybeSingle();
 
-      if (permissionError) throw permissionError;
+      if (adminError) throw adminError;
 
-      if (!permission) {
-        throw new Error("У тебя больше нет прав организатора.");
+      const { data: organizer, error: organizerError } =
+        await supabase
+          .from("approved_organizers")
+          .select("user_id")
+          .eq("user_id", user.id)
+          .limit(1)
+          .maybeSingle();
+
+      if (organizerError) throw organizerError;
+
+      if (!admin && !organizer) {
+        throw new Error(
+          "У тебя больше нет прав организатора конференций."
+        );
       }
 
-      const baseSlug = makeSlug(name) || "conference";
-      let slug = baseSlug;
-
-      if (status === "draft" && !name.trim()) {
-        slug = `draft-${crypto.randomUUID()}`;
-      } else {
-        let counter = 2;
-
-        while (true) {
-          const { data: existing, error: slugError } = await supabase
-            .from("conferences")
-            .select("id")
-            .eq("slug", slug)
-            .maybeSingle();
-
-          if (slugError) throw slugError;
-          if (!existing) break;
-
-          slug = `${baseSlug}-${counter}`;
-          counter++;
-        }
-      }
+      const slug = await generateUniqueSlug(name);
 
       const { error: insertError } = await supabase
         .from("conferences")
         .insert({
           id: crypto.randomUUID(),
-          name: name.trim() || "Без названия",
+          name: name.trim(),
           slug,
           description: description.trim() || null,
           city: city.trim() || null,
@@ -154,30 +217,64 @@ export default function CreateConferencePage() {
           created_at: new Date().toISOString(),
         });
 
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error("SUPABASE INSERT ERROR:", insertError);
 
-      router.push("/organizer/drafts");
+        throw new Error(
+          `Код: ${insertError.code || "нет"} | ` +
+          `Сообщение: ${insertError.message} | ` +
+          `Детали: ${insertError.details || "нет"} | ` +
+          `Подсказка: ${insertError.hint || "нет"}`
+        );
+      }
+
+      router.push("/organizer");
       router.refresh();
-    } catch (err: unknown) {
+    } catch (err) {
+      console.error("CONFERENCE SAVE ERROR:", err);
+
       setError(
         err instanceof Error
           ? err.message
           : "Не удалось сохранить конференцию."
       );
+
       setSaving(false);
     }
   }
 
   if (checking) {
-    return <main className="p-10">Проверка доступа...</main>;
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#080d18] text-white">
+        Проверка доступа...
+      </main>
+    );
   }
 
   if (!authorized) {
     return (
-      <main className="p-10">
-        <p>У тебя нет прав организатора.</p>
-        <Link href="/organizer">Вернуться в кабинет</Link>
-      </main>
+      <>
+        <Navbar />
+        <main className="mx-auto max-w-3xl px-6 py-16 text-white">
+          <h1 className="text-2xl font-bold">Нет доступа</h1>
+
+          <p className="mt-3 text-gray-400">
+            Для создания конференции необходимо получить
+            одобрение администрации MUNTRIA.
+          </p>
+
+          {error && (
+            <p className="mt-4 text-red-400">{error}</p>
+          )}
+
+          <Link
+            href="/organizer"
+            className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-3 font-semibold"
+          >
+            Вернуться в кабинет
+          </Link>
+        </main>
+      </>
     );
   }
 
@@ -185,25 +282,35 @@ export default function CreateConferencePage() {
     <>
       <Navbar />
 
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <Link href="/organizer" className="text-sm text-gray-500">
+      <main className="mx-auto max-w-3xl px-6 py-10 text-white">
+        <Link
+          href="/organizer"
+          className="text-sm text-gray-400 transition hover:text-white"
+        >
           ← Назад в кабинет
         </Link>
 
-        <h1 className="mt-5 text-3xl font-bold">
+        <p className="mt-8 text-sm uppercase tracking-[0.2em] text-blue-400">
+          MUNTRIA CONFERENCE CENTER
+        </p>
+
+        <h1 className="mt-3 text-3xl font-bold">
           Создать конференцию
         </h1>
 
-        <p className="mt-2 text-gray-500">
-          Можешь заполнить информацию сейчас или сохранить черновик
-          и вернуться к нему позже.
+        <p className="mt-3 text-gray-400">
+          Заполни информацию о своей конференции.
+          Перед публикацией она пройдёт проверку администрации MUNTRIA.
         </p>
 
         <div className="mt-8 space-y-5">
           <div>
-            <label className="mb-2 block">Название конференции</label>
+            <label className="mb-2 block text-sm font-medium">
+              Название конференции *
+            </label>
+
             <input
-              className="w-full rounded-lg border p-3"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none transition focus:border-blue-500"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Например, Pavlodar MUN 2027"
@@ -211,9 +318,12 @@ export default function CreateConferencePage() {
           </div>
 
           <div>
-            <label className="mb-2 block">Описание</label>
+            <label className="mb-2 block text-sm font-medium">
+              Описание (включите номер телефона для связи, Instagram, WhatsApp) *
+            </label>
+
             <textarea
-              className="w-full rounded-lg border p-3"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none transition focus:border-blue-500"
               rows={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -223,28 +333,39 @@ export default function CreateConferencePage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block">Город</label>
+              <label className="mb-2 block text-sm font-medium">
+                Город *
+              </label>
+
               <input
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
+                placeholder="Pavlodar"
               />
             </div>
 
             <div>
-              <label className="mb-2 block">Страна</label>
+              <label className="mb-2 block text-sm font-medium">
+                Страна *
+              </label>
+
               <input
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
+                placeholder="Kazakhstan"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block">Место проведения</label>
+            <label className="mb-2 block text-sm font-medium">
+              Место проведения
+            </label>
+
             <input
-              className="w-full rounded-lg border p-3"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
               placeholder="Школа, университет или адрес"
@@ -253,20 +374,26 @@ export default function CreateConferencePage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block">Дата начала</label>
+              <label className="mb-2 block text-sm font-medium">
+                Дата начала *
+              </label>
+
               <input
                 type="date"
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
               />
             </div>
 
             <div>
-              <label className="mb-2 block">Дата окончания</label>
+              <label className="mb-2 block text-sm font-medium">
+                Дата окончания *
+              </label>
+
               <input
                 type="date"
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
               />
@@ -274,10 +401,13 @@ export default function CreateConferencePage() {
           </div>
 
           <div>
-            <label className="mb-2 block">Дедлайн регистрации</label>
+            <label className="mb-2 block text-sm font-medium">
+              Дедлайн регистрации
+            </label>
+
             <input
               type="date"
-              className="w-full rounded-lg border p-3"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] p-3 outline-none focus:border-blue-500"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
             />
@@ -285,9 +415,12 @@ export default function CreateConferencePage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block">Язык конференции</label>
+              <label className="mb-2 block text-sm font-medium">
+                Язык конференции
+              </label>
+
               <select
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-[#111827] p-3 outline-none focus:border-blue-500"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
               >
@@ -298,9 +431,12 @@ export default function CreateConferencePage() {
             </div>
 
             <div>
-              <label className="mb-2 block">Формат</label>
+              <label className="mb-2 block text-sm font-medium">
+                Формат
+              </label>
+
               <select
-                className="w-full rounded-lg border p-3"
+                className="w-full rounded-xl border border-white/10 bg-[#111827] p-3 outline-none focus:border-blue-500"
                 value={format}
                 onChange={(e) => setFormat(e.target.value)}
               >
@@ -313,17 +449,29 @@ export default function CreateConferencePage() {
         </div>
 
         {error && (
-          <p className="mt-5 rounded-lg bg-red-100 p-3 text-red-700">
+          <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300 break-words">
             {error}
-          </p>
+          </div>
         )}
 
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+          <p className="font-semibold text-blue-300">
+            Как работает модерация?
+          </p>
+
+          <p className="mt-2 text-sm leading-6 text-gray-400">
+            Черновик доступен только тебе. После отправки на
+            модерацию администрация проверит информацию и
+            примет решение о публикации конференции.
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
             disabled={saving}
             onClick={() => saveConference("draft")}
-            className="rounded-lg border px-6 py-3 font-medium disabled:opacity-50"
+            className="rounded-xl border border-white/15 px-6 py-3 font-semibold transition hover:bg-white/[0.06] disabled:opacity-50"
           >
             {saving ? "Сохранение..." : "Сохранить черновик"}
           </button>
@@ -331,14 +479,13 @@ export default function CreateConferencePage() {
           <button
             type="button"
             disabled={saving}
-            onClick={() => saveConference("published")}
-            className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white disabled:opacity-50"
+            onClick={() => saveConference("pending")}
+            className="rounded-xl bg-blue-600 px-6 py-3 font-semibold transition hover:bg-blue-500 disabled:opacity-50"
           >
-            {saving ? "Сохранение..." : "Опубликовать"}
+            {saving ? "Отправка..." : "Отправить на модерацию →"}
           </button>
         </div>
       </main>
     </>
   );
 }
-
