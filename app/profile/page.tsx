@@ -39,6 +39,30 @@ type ClubRole = {
   clubName: string;
 };
 
+type ConferenceApplication = {
+  id: string;
+  conference_id: string;
+  status: string;
+  created_at: string;
+  updated_at: string | null;
+  conferenceName: string;
+  conferenceSlug: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  city: string | null;
+  country: string | null;
+};
+
+type ApplicationConference = {
+  id: string;
+  name: string;
+  slug: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  city: string | null;
+  country: string | null;
+};
+
 const emptyForm: ProfileForm = {
   first_name: "",
   last_name: "",
@@ -60,6 +84,10 @@ export default function ProfilePage() {
 
   const [roles, setRoles] = useState<ConferenceRole[]>([]);
   const [clubRoles, setClubRoles] = useState<ClubRole[]>([]);
+  const [applications, setApplications] = useState<ConferenceApplication[]>([]);
+  const [confirmingApplication, setConfirmingApplication] = useState<string | null>(null);
+  const [applicationMessage, setApplicationMessage] = useState("");
+
   const [platformAdmin, setPlatformAdmin] = useState(false);
   const [approvedOrganizer, setApprovedOrganizer] = useState(false);
 
@@ -80,9 +108,24 @@ export default function ProfilePage() {
       school: "Школа",
       country: "Страна",
       city: "Город",
-      upcoming: "Предстоящие конференции",
-      empty: "Пока здесь ничего нет",
-      emptyText: "Когда ты начнёшь участвовать в конференциях, они появятся здесь.",
+      applications: "Мои заявки на конференции",
+      noApplications: "У тебя пока нет заявок",
+      noApplicationsText: "Подай заявку на участие в конференции, и её статус появится здесь.",
+      appliedAt: "Дата подачи",
+      openConference: "Открыть конференцию",
+      confirmParticipation: "Подтвердить участие",
+      confirming: "Подтверждаем...",
+      confirmSuccess: "Участие подтверждено!",
+      confirmError: "Не удалось подтвердить участие. Попробуй ещё раз.",
+      statusPending: "На рассмотрении",
+      statusAccepted: "Принята",
+      statusRejected: "Отклонена",
+      statusRejectedFinal: "Отклонена окончательно",
+      statusWaitlisted: "Лист ожидания",
+      statusConfirmationRequired: "Требуется подтверждение",
+      statusConfirmed: "Участие подтверждено",
+      statusWithdrawn: "Отозвана",
+      statusNoShow: "Не явился",
       delegate: "Делегат",
       chair: "Председатель",
       co_chair: "Заместитель председателя",
@@ -107,7 +150,6 @@ export default function ProfilePage() {
       approvedOrganizer: "Одобренный организатор",
       clubAdmin: "Администратор клуба",
       clubMember: "Участник клуба",
-      myRoles: "Мои роли",
       avatar: "Добавить фото",
       changeAvatar: "Изменить фото",
       uploading: "Загрузка...",
@@ -125,9 +167,24 @@ export default function ProfilePage() {
       school: "Мектеп",
       country: "Ел",
       city: "Қала",
-      upcoming: "Алдағы конференциялар",
-      empty: "Әзірге ештеңе жоқ",
-      emptyText: "Конференцияларға қатыса бастағанда, олар осында көрсетіледі.",
+      applications: "Менің конференцияға өтінімдерім",
+      noApplications: "Әзірге өтінімдер жоқ",
+      noApplicationsText: "Конференцияға қатысуға өтінім бергенде, оның мәртебесі осында көрсетіледі.",
+      appliedAt: "Өтінім берілген күн",
+      openConference: "Конференцияны ашу",
+      confirmParticipation: "Қатысуды растау",
+      confirming: "Расталуда...",
+      confirmSuccess: "Қатысу расталды!",
+      confirmError: "Қатысуды растау мүмкін болмады. Қайталап көр.",
+      statusPending: "Қаралуда",
+      statusAccepted: "Қабылданды",
+      statusRejected: "Қабылданбады",
+      statusRejectedFinal: "Түпкілікті қабылданбады",
+      statusWaitlisted: "Күту тізімі",
+      statusConfirmationRequired: "Растау қажет",
+      statusConfirmed: "Қатысу расталды",
+      statusWithdrawn: "Кері қайтарылды",
+      statusNoShow: "Қатыспады",
       delegate: "Делегат",
       chair: "Төраға",
       co_chair: "Төраға орынбасары",
@@ -152,7 +209,6 @@ export default function ProfilePage() {
       approvedOrganizer: "Бекітілген ұйымдастырушы",
       clubAdmin: "Клуб әкімшісі",
       clubMember: "Клуб мүшесі",
-      myRoles: "Менің рөлдерім",
       avatar: "Фото қосу",
       changeAvatar: "Фотосуретті өзгерту",
       uploading: "Жүктелуде...",
@@ -170,9 +226,24 @@ export default function ProfilePage() {
       school: "School",
       country: "Country",
       city: "City",
-      upcoming: "Upcoming conferences",
-      empty: "Nothing here yet",
-      emptyText: "Your conferences will appear here when you start participating.",
+      applications: "My conference applications",
+      noApplications: "You have no applications yet",
+      noApplicationsText: "Apply to a conference and its status will appear here.",
+      appliedAt: "Applied on",
+      openConference: "Open conference",
+      confirmParticipation: "Confirm participation",
+      confirming: "Confirming...",
+      confirmSuccess: "Participation confirmed!",
+      confirmError: "Could not confirm participation. Please try again.",
+      statusPending: "Under review",
+      statusAccepted: "Accepted",
+      statusRejected: "Rejected",
+      statusRejectedFinal: "Permanently rejected",
+      statusWaitlisted: "Waitlisted",
+      statusConfirmationRequired: "Confirmation required",
+      statusConfirmed: "Participation confirmed",
+      statusWithdrawn: "Withdrawn",
+      statusNoShow: "Did not attend",
       delegate: "Delegate",
       chair: "Chair",
       co_chair: "Co-Chair",
@@ -197,7 +268,6 @@ export default function ProfilePage() {
       approvedOrganizer: "Approved Organizer",
       clubAdmin: "Club Admin",
       clubMember: "Club Member",
-      myRoles: "My roles",
       avatar: "Add photo",
       changeAvatar: "Change photo",
       uploading: "Uploading...",
@@ -359,6 +429,78 @@ export default function ProfilePage() {
         }))
       );
 
+      // Load delegate applications
+      const { data: registrationData, error: registrationError } =
+        await supabase
+          .from("conference_registrations")
+          .select("id, conference_id, status, created_at, updated_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+
+      if (!active) return;
+
+      if (registrationError) {
+        console.error("Applications loading error:", registrationError);
+      } else {
+        const registrationConferenceIds = [
+          ...new Set(
+            (registrationData ?? []).map((item) => item.conference_id)
+          ),
+        ];
+
+        let applicationConferenceData: ApplicationConference[] = [];
+
+        if (registrationConferenceIds.length > 0) {
+          const {
+            data: conferencesForApplications,
+            error: applicationsConferenceError,
+          } = await supabase
+            .from("conferences")
+            .select("id, name, slug, start_date, end_date, city, country")
+            .in("id", registrationConferenceIds);
+
+          if (!active) return;
+
+          if (applicationsConferenceError) {
+            console.error(
+              "Application conferences loading error:",
+              applicationsConferenceError
+            );
+          } else {
+            applicationConferenceData =
+              (conferencesForApplications ?? []) as ApplicationConference[];
+          }
+        }
+
+        const applicationConferenceMap = Object.fromEntries(
+          applicationConferenceData.map((conference) => [
+            conference.id,
+            conference,
+          ])
+        );
+
+        setApplications(
+          (registrationData ?? []).map((registration) => {
+            const conference =
+              applicationConferenceMap[registration.conference_id];
+
+            return {
+              id: registration.id,
+              conference_id: registration.conference_id,
+              status: registration.status,
+              created_at: registration.created_at,
+              updated_at: registration.updated_at,
+              conferenceName: conference?.name ?? "Конференция",
+              conferenceSlug: conference?.slug ?? null,
+              startDate: conference?.start_date ?? null,
+              endDate: conference?.end_date ?? null,
+              city: conference?.city ?? null,
+              country: conference?.country ?? null,
+            };
+          })
+        );
+      }
+
       setLoading(false);
     }
 
@@ -500,6 +642,57 @@ export default function ProfilePage() {
     }
   }
 
+  async function confirmParticipation(applicationId: string) {
+    setConfirmingApplication(applicationId);
+    setApplicationMessage("");
+
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      router.replace("/login");
+      setConfirmingApplication(null);
+      return;
+    }
+
+    const { data: updatedRegistration, error: updateError } =
+      await supabase
+        .from("conference_registrations")
+        .update({
+          status: "confirmed",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", applicationId)
+        .eq("user_id", authData.user.id)
+        .eq("status", "confirmation_required")
+        .select("id")
+        .maybeSingle();
+
+    if (updateError || !updatedRegistration) {
+      console.error(
+        "Participation confirmation error:",
+        updateError
+      );
+      setApplicationMessage(t.confirmError);
+    } else {
+      setApplications((current) =>
+        current.map((application) =>
+          application.id === applicationId
+            ? {
+                ...application,
+                status: "confirmed",
+                updated_at: new Date().toISOString(),
+              }
+            : application
+        )
+      );
+
+      setApplicationMessage(t.confirmSuccess);
+    }
+
+    setConfirmingApplication(null);
+  }
+
   async function logout() {
     await supabase.auth.signOut();
     router.replace("/login");
@@ -525,6 +718,30 @@ export default function ProfilePage() {
     organizer: t.organizer,
     secretary_general: t.secretary_general,
     observer: t.observer,
+  };
+
+  const applicationStatusLabels: Record<string, string> = {
+    pending: t.statusPending,
+    accepted: t.statusAccepted,
+    rejected: t.statusRejected,
+    rejected_final: t.statusRejectedFinal,
+    waitlisted: t.statusWaitlisted,
+    confirmation_required: t.statusConfirmationRequired,
+    confirmed: t.statusConfirmed,
+    withdrawn: t.statusWithdrawn,
+    no_show: t.statusNoShow,
+  };
+
+  const applicationStatusStyles: Record<string, string> = {
+    pending: "border-yellow-400/20 bg-yellow-400/10 text-yellow-300",
+    accepted: "border-green-400/20 bg-green-400/10 text-green-300",
+    rejected: "border-red-400/20 bg-red-400/10 text-red-300",
+    rejected_final: "border-red-500/30 bg-red-500/15 text-red-300",
+    waitlisted: "border-orange-400/20 bg-orange-400/10 text-orange-300",
+    confirmation_required: "border-blue-400/20 bg-blue-400/10 text-blue-300",
+    confirmed: "border-green-400/20 bg-green-400/10 text-green-300",
+    withdrawn: "border-white/10 bg-white/5 text-gray-400",
+    no_show: "border-white/10 bg-white/5 text-gray-400",
   };
 
   if (loading) {
@@ -808,25 +1025,138 @@ export default function ProfilePage() {
           ))}
         </section>
 
+        {/* MY CONFERENCE APPLICATIONS */}
         <section className="mt-10">
-          <h2 className="text-xl font-bold">{t.upcoming}</h2>
-
-          <div className="mt-5 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
-            <div className="text-4xl">🌍</div>
-
-            <h3 className="mt-4 text-lg font-semibold">{t.empty}</h3>
-
-            <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
-              {t.emptyText}
-            </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-xl font-bold">{t.applications}</h2>
 
             <Link
               href="/conferences"
-              className="mt-6 inline-block rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold hover:bg-blue-500"
+              className="text-sm font-medium text-blue-400 transition hover:text-blue-300"
             >
-              {t.conferences}
+              {t.conferences} →
             </Link>
           </div>
+
+          {applicationMessage && (
+            <div className="mt-4 rounded-xl border border-blue-400/20 bg-blue-400/10 p-4 text-sm text-blue-200">
+              {applicationMessage}
+            </div>
+          )}
+
+          {applications.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
+              <div className="text-4xl">🌍</div>
+
+              <h3 className="mt-4 text-lg font-semibold">
+                {t.noApplications}
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
+                {t.noApplicationsText}
+              </p>
+
+              <Link
+                href="/conferences"
+                className="mt-6 inline-block rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold hover:bg-blue-500"
+              >
+                {t.conferences}
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-4">
+              {applications.map((application) => {
+                const location = [
+                  application.city,
+                  application.country,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+
+                return (
+                  <article
+                    key={application.id}
+                    className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-bold">
+                          {application.conferenceName}
+                        </h3>
+
+                        {location && (
+                          <p className="mt-1 text-sm text-gray-400">
+                            📍 {location}
+                          </p>
+                        )}
+
+                        {(application.startDate || application.endDate) && (
+                          <p className="mt-1 text-sm text-gray-400">
+                            📅{" "}
+                            {application.startDate
+                              ? new Date(
+                                  application.startDate
+                                ).toLocaleDateString()
+                              : ""}
+                            {application.endDate
+                              ? ` — ${new Date(
+                                  application.endDate
+                                ).toLocaleDateString()}`
+                              : ""}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-xs text-gray-500">
+                          {t.appliedAt}:{" "}
+                          {new Date(
+                            application.created_at
+                          ).toLocaleDateString()}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`inline-flex w-fit shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                          applicationStatusStyles[application.status] ??
+                          "border-white/10 bg-white/5 text-gray-300"
+                        }`}
+                      >
+                        {applicationStatusLabels[application.status] ??
+                          application.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      {application.conferenceSlug && (
+                        <Link
+                          href={`/conferences/${application.conferenceSlug}`}
+                          className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-200 transition hover:bg-white/5"
+                        >
+                          {t.openConference}
+                        </Link>
+                      )}
+
+                      {application.status === "confirmation_required" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            confirmParticipation(application.id)
+                          }
+                          disabled={
+                            confirmingApplication === application.id
+                          }
+                          className="rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {confirmingApplication === application.id
+                            ? t.confirming
+                            : t.confirmParticipation}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         <section className="mt-8 grid gap-4 sm:grid-cols-3">

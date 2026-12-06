@@ -29,7 +29,7 @@ type OrganizerStatus =
   | "approved";
 
 export default function ConferencesPage() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   const [filter, setFilter] = useState("All");
   const [organizerStatus, setOrganizerStatus] =
@@ -38,6 +38,83 @@ export default function ConferencesPage() {
   const [conferences, setConferences] = useState<Conference[]>([]);
   const [loadingConferences, setLoadingConferences] = useState(true);
   const [conferenceError, setConferenceError] = useState("");
+
+  const content = {
+    ru: {
+      organizerProgram: "ПРОГРАММА ОРГАНИЗАТОРОВ MUNTRIA",
+      organizerQuestion: "Организуете MUN-конференции?",
+      organizerDescription:
+        "Хотите провести собственную Model United Nations конференцию? Подайте заявку на получение роли организатора конференций на MUNTRIA.",
+      becomeOrganizer: "Стать организатором",
+      pendingTitle: "Заявка на рассмотрении",
+      pendingDescription:
+        "Ты уже отправил заявку на получение роли организатора конференций. Администрация MUNTRIA рассматривает её. После одобрения ты сможешь создавать собственные конференции.",
+      welcomeOrganizer: "Добро пожаловать, организатор!",
+      approvedDescription:
+        "Твоя роль организатора конференций подтверждена. Теперь ты можешь создавать собственные MUN-конференции на платформе MUNTRIA.",
+      createConference: "Создать конференцию",
+      loading: "Загружаем конференции...",
+      loadError: "Не удалось загрузить конференции.",
+      emptyTitle: "Пока нет конференций",
+      emptyDescription:
+        "Здесь появятся MUN-конференции после одобрения администрацией MUNTRIA.",
+      locationTba: "Место проведения уточняется",
+      dateTba: "Дата уточняется",
+      online: "Онлайн",
+      details: "Подробнее",
+      defaultDescription: "Конференция Model United Nations.",
+    },
+    kz: {
+      organizerProgram: "MUNTRIA ҰЙЫМДАСТЫРУШЫЛАР БАҒДАРЛАМАСЫ",
+      organizerQuestion: "MUN конференцияларын ұйымдастырасыз ба?",
+      organizerDescription:
+        "Өзіңіздің Model United Nations конференцияңызды өткізгіңіз келе ме? MUNTRIA платформасында конференция ұйымдастырушы мәртебесін алу үшін өтінім беріңіз.",
+      becomeOrganizer: "Ұйымдастырушы болу",
+      pendingTitle: "Өтінім қарастырылуда",
+      pendingDescription:
+        "Сіз конференция ұйымдастырушы мәртебесін алу үшін өтінім жібердіңіз. MUNTRIA әкімшілігі оны қарастыруда. Мақұлданғаннан кейін өз конференцияларыңызды құра аласыз.",
+      welcomeOrganizer: "Қош келдіңіз, ұйымдастырушы!",
+      approvedDescription:
+        "Конференция ұйымдастырушы мәртебеңіз расталды. Енді MUNTRIA платформасында өз MUN конференцияларыңызды құра аласыз.",
+      createConference: "Конференция құру",
+      loading: "Конференциялар жүктелуде...",
+      loadError: "Конференцияларды жүктеу мүмкін болмады.",
+      emptyTitle: "Әзірге конференциялар жоқ",
+      emptyDescription:
+        "MUNTRIA әкімшілігі мақұлдағаннан кейін мұнда MUN конференциялары пайда болады.",
+      locationTba: "Өтетін орны нақтылануда",
+      dateTba: "Күні нақтылануда",
+      online: "Онлайн",
+      details: "Толығырақ",
+      defaultDescription: "Model United Nations конференциясы.",
+    },
+    en: {
+      organizerProgram: "MUNTRIA ORGANIZER PROGRAM",
+      organizerQuestion: "Do you organize MUN conferences?",
+      organizerDescription:
+        "Would you like to host your own Model United Nations conference? Apply for the conference organizer role on MUNTRIA.",
+      becomeOrganizer: "Become an organizer",
+      pendingTitle: "Application under review",
+      pendingDescription:
+        "You have already submitted an application for the conference organizer role. The MUNTRIA administration is reviewing it. Once approved, you will be able to create your own conferences.",
+      welcomeOrganizer: "Welcome, organizer!",
+      approvedDescription:
+        "Your conference organizer role has been approved. You can now create your own MUN conferences on MUNTRIA.",
+      createConference: "Create conference",
+      loading: "Loading conferences...",
+      loadError: "Could not load conferences.",
+      emptyTitle: "No conferences yet",
+      emptyDescription:
+        "MUN conferences will appear here after approval by the MUNTRIA administration.",
+      locationTba: "Location TBA",
+      dateTba: "Date TBA",
+      online: "Online",
+      details: "View details",
+      defaultDescription: "Model United Nations conference.",
+    },
+  };
+
+  const text = content[language] ?? content.en;
 
   useEffect(() => {
     let active = true;
@@ -58,7 +135,7 @@ export default function ConferencesPage() {
 
       if (error) {
         console.error("CONFERENCES LOAD ERROR:", error);
-        setConferenceError("Не удалось загрузить конференции.");
+        setConferenceError(text.loadError);
         setConferences([]);
       } else {
         setConferences(data || []);
@@ -72,7 +149,7 @@ export default function ConferencesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -158,22 +235,22 @@ export default function ConferencesPage() {
 
   function getLocation(conference: Conference) {
     if (conference.format?.toLowerCase() === "online") {
-      return "Online";
+      return text.online;
     }
 
     const parts = [conference.city, conference.country].filter(Boolean);
 
-    return parts.length > 0 ? parts.join(", ") : "Location TBA";
+    return parts.length > 0 ? parts.join(", ") : text.locationTba;
   }
 
   function formatDate(date: string | null) {
     if (!date) return null;
 
-    const locale =
-      typeof navigator !== "undefined" &&
-      navigator.language
-        ? navigator.language
-        : "en-US";
+    const locales = {
+      ru: "ru-RU",
+      kz: "kk-KZ",
+      en: "en-US",
+    };
 
     const parsedDate = new Date(`${date}T12:00:00`);
 
@@ -181,7 +258,7 @@ export default function ConferencesPage() {
       return date;
     }
 
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(locales[language], {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -196,7 +273,7 @@ export default function ConferencesPage() {
       return start === end ? start : `${start} — ${end}`;
     }
 
-    return start || end || "Date TBA";
+    return start || end || text.dateTba;
   }
 
   const filters = [
@@ -236,17 +313,15 @@ export default function ConferencesPage() {
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
-                  MUNTRIA ORGANIZER PROGRAM
+                  {text.organizerProgram}
                 </p>
 
                 <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
-                  Организуете MUN-конференции?
+                  {text.organizerQuestion}
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-gray-400 sm:text-base">
-                  Хотите провести собственную Model United Nations
-                  конференцию? Подайте заявку на получение роли
-                  организатора конференций на MUNTRIA.
+                  {text.organizerDescription}
                 </p>
               </div>
 
@@ -254,7 +329,7 @@ export default function ConferencesPage() {
                 href="/become-organizer"
                 className="shrink-0 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
               >
-                Стать организатором →
+                {text.becomeOrganizer} →
               </Link>
             </div>
           </div>
@@ -263,18 +338,15 @@ export default function ConferencesPage() {
         {organizerStatus === "pending" && (
           <div className="mt-10 rounded-3xl border border-yellow-500/20 bg-yellow-500/5 p-7 sm:p-9">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-yellow-400">
-              MUNTRIA ORGANIZER PROGRAM
+              {text.organizerProgram}
             </p>
 
             <h2 className="mt-3 text-2xl font-bold">
-              Заявка на рассмотрении
+              {text.pendingTitle}
             </h2>
 
             <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400">
-              Ты уже отправил заявку на получение роли организатора
-              конференций. Администрация MUNTRIA рассматривает её.
-              После одобрения ты сможешь создавать собственные
-              конференции.
+              {text.pendingDescription}
             </p>
           </div>
         )}
@@ -282,24 +354,22 @@ export default function ConferencesPage() {
         {organizerStatus === "approved" && (
           <div className="mt-10 rounded-3xl border border-blue-500/20 bg-gradient-to-r from-blue-950/70 via-[#111827] to-[#111827] p-7 sm:p-9">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
-              MUNTRIA ORGANIZER PROGRAM
+              {text.organizerProgram}
             </p>
 
             <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
-              Добро пожаловать, организатор!
+              {text.welcomeOrganizer}
             </h2>
 
             <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400">
-              Твоя роль организатора конференций подтверждена.
-              Теперь ты можешь создавать собственные MUN-конференции
-              на платформе MUNTRIA.
+              {text.approvedDescription}
             </p>
 
             <Link
               href="/organizer/create"
               className="mt-6 inline-flex rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
             >
-              + Создать конференцию
+              + {text.createConference}
             </Link>
           </div>
         )}
@@ -322,7 +392,7 @@ export default function ConferencesPage() {
 
         {loadingConferences ? (
           <div className="py-20 text-center text-gray-400">
-            Загружаем конференции...
+            {text.loading}
           </div>
         ) : conferenceError ? (
           <div className="mt-10 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-red-300">
@@ -333,12 +403,11 @@ export default function ConferencesPage() {
             <div className="text-4xl">🌍</div>
 
             <h2 className="mt-5 text-xl font-semibold">
-              Пока нет конференций
+              {text.emptyTitle}
             </h2>
 
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-400">
-              Здесь появятся MUN-конференции после одобрения
-              администрацией MUNTRIA.
+              {text.emptyDescription}
             </p>
           </div>
         ) : (
@@ -359,23 +428,15 @@ export default function ConferencesPage() {
                   </h2>
 
                   <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-400">
-                    {conference.description ||
-                      "Model United Nations conference."}
+                    {conference.description || text.defaultDescription}
                   </p>
 
                   <div className="mt-6 space-y-3 border-t border-white/10 pt-5 text-sm text-gray-300">
-                    <p>
-                      📅 {getDateRange(conference)}
-                    </p>
-
-                    <p>
-                      📍 {getLocation(conference)}
-                    </p>
+                    <p>📅 {getDateRange(conference)}</p>
+                    <p>📍 {getLocation(conference)}</p>
 
                     {conference.venue && (
-                      <p>
-                        🏛️ {conference.venue}
-                      </p>
+                      <p>🏛️ {conference.venue}</p>
                     )}
                   </div>
 
@@ -385,7 +446,7 @@ export default function ConferencesPage() {
                     </span>
 
                     <span className="text-sm text-blue-400 transition group-hover:translate-x-1">
-                      Подробнее →
+                      {text.details} →
                     </span>
                   </div>
                 </article>

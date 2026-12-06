@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
-import { translations } from "../../i18n/translations";
+import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../../lib/supabase";
 
 type Conference = {
@@ -28,12 +28,97 @@ type Conference = {
 export default function ConferenceDetailPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
-
-  const t = translations.ru;
+  const { language, t } = useLanguage();
 
   const [conference, setConference] = useState<Conference | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const content = {
+    ru: {
+      loading: "Загружаем конференцию...",
+      loadError: "Не удалось загрузить конференцию.",
+      notFound: "Эта конференция не найдена или ещё не опубликована.",
+      notFoundTitle: "Конференция не найдена",
+      back: "← Назад к конференциям",
+      dateTba: "Будет объявлено",
+      dateTitle: "Дата проведения",
+      dateUnknown: "Дата будет объявлена",
+      locationTitle: "Место проведения",
+      locationUnknown: "Не указано",
+      venueTitle: "Площадка",
+      venueUnknown: "Не указана",
+      languageTitle: "Язык конференции",
+      languageUnknown: "Не указан",
+      deadlineTitle: "Дедлайн регистрации",
+      registrationTitle: "Регистрация делегатов",
+      registrationDescription:
+        "Подай заявку на участие в конференции. Организаторы рассмотрят твою анкету и сообщат результат.",
+      registrationClosed: "Регистрация на эту конференцию закрыта.",
+      apply: "Подать заявку делегата",
+      descriptionUnknown: "Описание пока не добавлено.",
+      online: "Онлайн",
+      offline: "Оффлайн",
+      hybrid: "Гибридный",
+      formatUnknown: "Не указан",
+    },
+    kz: {
+      loading: "Конференция жүктелуде...",
+      loadError: "Конференцияны жүктеу мүмкін болмады.",
+      notFound: "Бұл конференция табылмады немесе әлі жарияланған жоқ.",
+      notFoundTitle: "Конференция табылмады",
+      back: "← Конференцияларға оралу",
+      dateTba: "Кейін хабарланады",
+      dateTitle: "Өткізу күні",
+      dateUnknown: "Күні кейін хабарланады",
+      locationTitle: "Өткізу орны",
+      locationUnknown: "Көрсетілмеген",
+      venueTitle: "Өтетін алаң",
+      venueUnknown: "Көрсетілмеген",
+      languageTitle: "Конференция тілі",
+      languageUnknown: "Көрсетілмеген",
+      deadlineTitle: "Тіркелудің соңғы мерзімі",
+      registrationTitle: "Делегаттарды тіркеу",
+      registrationDescription:
+        "Конференцияға қатысу үшін өтінім беріңіз. Ұйымдастырушылар өтініміңізді қарап, нәтижесін хабарлайды.",
+      registrationClosed: "Бұл конференцияға тіркелу жабылды.",
+      apply: "Делегат ретінде өтінім беру",
+      descriptionUnknown: "Сипаттама әлі қосылмаған.",
+      online: "Онлайн",
+      offline: "Офлайн",
+      hybrid: "Аралас",
+      formatUnknown: "Көрсетілмеген",
+    },
+    en: {
+      loading: "Loading conference...",
+      loadError: "Could not load the conference.",
+      notFound: "This conference was not found or has not been published yet.",
+      notFoundTitle: "Conference not found",
+      back: "← Back to conferences",
+      dateTba: "To be announced",
+      dateTitle: "Conference dates",
+      dateUnknown: "Dates to be announced",
+      locationTitle: "Location",
+      locationUnknown: "Not specified",
+      venueTitle: "Venue",
+      venueUnknown: "Not specified",
+      languageTitle: "Conference language",
+      languageUnknown: "Not specified",
+      deadlineTitle: "Registration deadline",
+      registrationTitle: "Delegate registration",
+      registrationDescription:
+        "Apply to participate in this conference. The organizers will review your application and notify you of the result.",
+      registrationClosed: "Registration for this conference is closed.",
+      apply: "Apply as a delegate",
+      descriptionUnknown: "No description has been added yet.",
+      online: "Online",
+      offline: "Offline",
+      hybrid: "Hybrid",
+      formatUnknown: "Not specified",
+    },
+  };
+
+  const text = content[language] ?? content.en;
 
   useEffect(() => {
     let active = true;
@@ -55,7 +140,7 @@ export default function ConferenceDetailPage() {
 
       if (error) {
         console.error("CONFERENCE DETAIL ERROR:", error);
-        setError("Не удалось загрузить конференцию.");
+        setError(text.loadError);
         setConference(null);
       } else if (!data) {
         setConference(null);
@@ -66,23 +151,27 @@ export default function ConferenceDetailPage() {
       setLoading(false);
     }
 
-    if (slug) {
-      loadConference();
-    }
+    if (slug) loadConference();
 
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, language]);
 
   function formatDate(date: string | null) {
-    if (!date) return "Будет объявлено";
+    if (!date) return text.dateTba;
 
     const parsed = new Date(`${date}T12:00:00`);
 
     if (Number.isNaN(parsed.getTime())) return date;
 
-    return new Intl.DateTimeFormat("ru-RU", {
+    const locales = {
+      ru: "ru-RU",
+      kz: "kk-KZ",
+      en: "en-US",
+    };
+
+    return new Intl.DateTimeFormat(locales[language], {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -92,12 +181,12 @@ export default function ConferenceDetailPage() {
   function getDateRange() {
     if (!conference) return "";
 
+    if (!conference.start_date && !conference.end_date) {
+      return text.dateUnknown;
+    }
+
     const start = formatDate(conference.start_date);
     const end = formatDate(conference.end_date);
-
-    if (!conference.start_date && !conference.end_date) {
-      return "Дата будет объявлена";
-    }
 
     if (!conference.end_date || conference.start_date === conference.end_date) {
       return start;
@@ -112,33 +201,37 @@ export default function ConferenceDetailPage() {
     if (!conference) return "";
 
     if (conference.format?.toLowerCase() === "online") {
-      return "Online";
+      return text.online;
     }
 
     const parts = [conference.city, conference.country].filter(Boolean);
 
-    return parts.length ? parts.join(", ") : "Не указано";
+    return parts.length ? parts.join(", ") : text.locationUnknown;
   }
 
   function getFormat() {
     switch (conference?.format?.toLowerCase()) {
       case "offline":
-        return "Оффлайн";
+        return text.offline;
       case "online":
-        return "Онлайн";
+        return text.online;
       case "hybrid":
-        return "Гибридный";
+        return text.hybrid;
       default:
-        return conference?.format || "Не указан";
+        return conference?.format || text.formatUnknown;
     }
   }
+
+  const registrationClosed =
+    !!conference?.registration_deadline &&
+    new Date(`${conference.registration_deadline}T23:59:59`) < new Date();
 
   if (loading) {
     return (
       <main className="min-h-screen bg-[#080d18] text-white">
         <Navbar />
         <div className="mx-auto max-w-5xl px-6 py-20 text-gray-400">
-          Загружаем конференцию...
+          {text.loading}
         </div>
       </main>
     );
@@ -148,22 +241,16 @@ export default function ConferenceDetailPage() {
     return (
       <main className="min-h-screen bg-[#080d18] text-white">
         <Navbar />
-
         <div className="mx-auto max-w-5xl px-6 py-20">
-          <h1 className="text-3xl font-bold">
-            Conference not found
-          </h1>
-
+          <h1 className="text-3xl font-bold">{text.notFoundTitle}</h1>
           <p className="mt-4 text-gray-400">
-            {error ||
-              "Эта конференция не найдена или ещё не опубликована."}
+            {error || text.notFound}
           </p>
-
           <Link
             href="/conferences"
             className="mt-6 inline-block text-blue-400 hover:text-blue-300"
           >
-            ← Back to conferences
+            {text.back}
           </Link>
         </div>
       </main>
@@ -179,7 +266,7 @@ export default function ConferenceDetailPage() {
           href="/conferences"
           className="text-sm text-blue-400 hover:text-blue-300"
         >
-          {t.homeBack}
+          {text.back}
         </Link>
 
         <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.04] p-8 md:p-12">
@@ -192,35 +279,39 @@ export default function ConferenceDetailPage() {
           </h1>
 
           <p className="mt-6 max-w-2xl whitespace-pre-wrap text-lg leading-8 text-gray-400">
-            {conference.description || "Описание пока не добавлено."}
+            {conference.description || text.descriptionUnknown}
           </p>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
-              <p className="text-sm text-gray-500">📅 Дата проведения</p>
+              <p className="text-sm text-gray-500">
+                📅 {text.dateTitle}
+              </p>
+              <p className="mt-3 text-lg font-semibold">{getDateRange()}</p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
+              <p className="text-sm text-gray-500">
+                📍 {text.locationTitle}
+              </p>
+              <p className="mt-3 text-lg font-semibold">{getLocation()}</p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
+              <p className="text-sm text-gray-500">
+                🏛️ {text.venueTitle}
+              </p>
               <p className="mt-3 text-lg font-semibold">
-                {getDateRange()}
+                {conference.venue || text.venueUnknown}
               </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
-              <p className="text-sm text-gray-500">📍 Место проведения</p>
-              <p className="mt-3 text-lg font-semibold">
-                {getLocation()}
+              <p className="text-sm text-gray-500">
+                🌐 {text.languageTitle}
               </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
-              <p className="text-sm text-gray-500">🏛️ Площадка</p>
               <p className="mt-3 text-lg font-semibold">
-                {conference.venue || "Не указана"}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-[#111827] p-6">
-              <p className="text-sm text-gray-500">🌐 Язык конференции</p>
-              <p className="mt-3 text-lg font-semibold">
-                {conference.language?.toUpperCase() || "Не указан"}
+                {conference.language?.toUpperCase() || text.languageUnknown}
               </p>
             </div>
           </div>
@@ -228,7 +319,7 @@ export default function ConferenceDetailPage() {
           {conference.registration_deadline && (
             <div className="mt-5 rounded-2xl border border-white/10 bg-[#111827] p-6">
               <p className="text-sm text-gray-500">
-                ⏳ Дедлайн регистрации
+                ⏳ {text.deadlineTitle}
               </p>
               <p className="mt-3 text-lg font-semibold">
                 {formatDate(conference.registration_deadline)}
@@ -237,14 +328,26 @@ export default function ConferenceDetailPage() {
           )}
 
           <div className="mt-8 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-6">
-            <p className="font-semibold text-blue-300">
-              MUNTRIA
+            <p className="text-xl font-bold text-white">
+              {text.registrationTitle}
             </p>
 
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Информация о регистрации участников появится здесь
-              после запуска системы регистрации.
+              {text.registrationDescription}
             </p>
+
+            {registrationClosed ? (
+              <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-300">
+                {text.registrationClosed}
+              </div>
+            ) : (
+              <Link
+                href={`/conferences/${conference.slug}/apply`}
+                className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-6 py-4 font-semibold text-white transition hover:bg-blue-500 sm:w-auto"
+              >
+                {text.apply} →
+              </Link>
+            )}
           </div>
         </div>
       </section>

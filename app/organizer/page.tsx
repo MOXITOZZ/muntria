@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import Navbar from "../components/Navbar";
+import { useLanguage } from "../i18n/LanguageProvider";
+
+type Language = "ru" | "kz" | "en";
 
 type Conference = {
   id: string;
@@ -33,8 +36,290 @@ type ApplicationStatus =
 
 type Tab = "conferences" | "drafts";
 
+const translations: Record<Language, Record<string, string>> = {
+  ru: {
+    loading: "Проверяем заявки и доступы...",
+    pageLabel: "MUNTRIA ORGANIZER CENTER",
+    pageTitle: "Кабинет организатора",
+    pageDescription:
+      "Управляй своими ролями, заявками, конференциями и MUN-клубами в одном месте.",
+    admin: "PLATFORM ADMIN",
+    rolesTitle: "Мои роли и заявки",
+    rolesDescription: "Каждая роль оформляется и одобряется отдельно.",
+
+    conferenceOrganizer: "Организатор конференций",
+    conferenceRoleDescription:
+      "Получи возможность создавать собственные MUN-конференции и управлять ими.",
+    createConference: "+ Создать конференцию",
+    applicationPending:
+      "Твоя заявка рассматривается администрацией MUNTRIA.",
+    applicationRejected:
+      "Твоя заявка была отклонена. Если ты считаешь, что это ошибка, обратись к администрации.",
+    apply: "Подать заявку →",
+
+    clubOrganizer: "Организатор клуба",
+    clubRoleDescription:
+      "Основывай собственный MUN-клуб, собирай участников и развивай MUN-сообщество.",
+    createClub: "+ Создать MUN-клуб",
+    clubApplicationPending:
+      "Твоя заявка на роль организатора клуба находится на рассмотрении.",
+    clubApplicationRejected:
+      "Твоя заявка была отклонена. Если у тебя есть вопросы, обратись к администрации.",
+
+    conferenceManagement: "CONFERENCE MANAGEMENT",
+    conferenceManagementTitle: "Управление конференциями",
+    conferenceManagementDescription:
+      "Создавай конференции и управляй своими мероприятиями.",
+    delegateApplications: "Заявки делегатов →",
+    totalConferences: "Всего конференций",
+    published: "Опубликовано",
+    drafts: "Черновики",
+    myConferences: "Мои конференции",
+    draftTab: "Черновики",
+    noDrafts: "Пока нет черновиков",
+    noConferences: "Пока нет конференций",
+    createFirstConference: "Создай свою первую MUN-конференцию.",
+    openDraft: "Открыть черновик →",
+    openConference: "Открыть конференцию →",
+
+    draft: "Черновик",
+    statusPublished: "Опубликована",
+    ongoing: "Идёт",
+    completed: "Завершена",
+    cancelled: "Отменена",
+
+    locationNotSpecified: "Место не указано",
+    dateNotSpecified: "Дата не указана",
+    format: "Формат",
+
+    clubManagement: "CLUB MANAGEMENT",
+    clubManagementTitle: "Управление MUN-клубами",
+    clubManagementDescription:
+      "Управляй своими клубами и развивай сообщество.",
+    totalClubs: "Всего клубов",
+    clubsPublished: "Опубликовано",
+    underModeration: "На модерации",
+    noClubs: "У тебя пока нет клубов",
+    createFirstClub: "Создай свой первый MUN-клуб.",
+    openClub: "Открыть клуб →",
+    clubWaiting: "Клуб ожидает проверки модератора.",
+    clubNotPublished:
+      "Клуб не опубликован. Обратись к модератору.",
+
+    clubPending: "На модерации",
+    clubApproved: "Опубликован",
+    clubRejected: "Отклонён",
+
+    activity: "Моя активность",
+    myClubs: "Мои клубы",
+
+    statusLoading: "Загрузка...",
+    statusNotApplied: "Не подана",
+    statusPending: "На рассмотрении",
+    statusApproved: "Одобрена",
+    statusRejected: "Отклонена",
+
+    errorLoading: "Ошибка загрузки",
+    unknownError: "Неизвестная ошибка загрузки кабинета",
+    conferenceLoadError: "Ошибка загрузки конференций",
+    clubsLoadError: "Ошибка загрузки клубов",
+
+    formatOffline: "Офлайн",
+    formatOnline: "Онлайн",
+    formatHybrid: "Гибридный",
+  },
+
+  kz: {
+    loading: "Өтінімдер мен рұқсаттарды тексеріп жатырмыз...",
+    pageLabel: "MUNTRIA ORGANIZER CENTER",
+    pageTitle: "Ұйымдастырушы кабинеті",
+    pageDescription:
+      "Рөлдеріңді, өтінімдеріңді, конференцияларың мен MUN-клубтарыңды бір жерден басқар.",
+    admin: "PLATFORM ADMIN",
+    rolesTitle: "Менің рөлдерім мен өтінімдерім",
+    rolesDescription: "Әр рөл жеке рәсімделіп, жеке мақұлданады.",
+
+    conferenceOrganizer: "Конференция ұйымдастырушысы",
+    conferenceRoleDescription:
+      "Өз MUN-конференцияларыңды құру және басқару мүмкіндігін ал.",
+    createConference: "+ Конференция құру",
+    applicationPending:
+      "Өтініміңді MUNTRIA әкімшілігі қарастырып жатыр.",
+    applicationRejected:
+      "Өтінімің қабылданбады. Егер бұл қате деп ойласаң, әкімшілікке хабарлас.",
+    apply: "Өтінім беру →",
+
+    clubOrganizer: "Клуб ұйымдастырушысы",
+    clubRoleDescription:
+      "Өз MUN-клубыңды құр, қатысушыларды жина және MUN қауымдастығын дамыт.",
+    createClub: "+ MUN-клуб құру",
+    clubApplicationPending:
+      "Клуб ұйымдастырушысы рөліне берген өтінімің қарастырылып жатыр.",
+    clubApplicationRejected:
+      "Өтінімің қабылданбады. Сұрақтарың болса, әкімшілікке хабарлас.",
+
+    conferenceManagement: "CONFERENCE MANAGEMENT",
+    conferenceManagementTitle: "Конференцияларды басқару",
+    conferenceManagementDescription:
+      "Конференциялар құрып, іс-шараларыңды басқар.",
+    delegateApplications: "Делегат өтінімдері →",
+    totalConferences: "Конференциялар саны",
+    published: "Жарияланған",
+    drafts: "Жобалар",
+    myConferences: "Менің конференцияларым",
+    draftTab: "Жобалар",
+    noDrafts: "Әзірге жобалар жоқ",
+    noConferences: "Әзірге конференциялар жоқ",
+    createFirstConference: "Алғашқы MUN-конференцияңды құр.",
+    openDraft: "Жобаны ашу →",
+    openConference: "Конференцияны ашу →",
+
+    draft: "Жоба",
+    statusPublished: "Жарияланған",
+    ongoing: "Өтуде",
+    completed: "Аяқталған",
+    cancelled: "Болдырылмаған",
+
+    locationNotSpecified: "Өтетін орны көрсетілмеген",
+    dateNotSpecified: "Күні көрсетілмеген",
+    format: "Формат",
+
+    clubManagement: "CLUB MANAGEMENT",
+    clubManagementTitle: "MUN-клубтарды басқару",
+    clubManagementDescription:
+      "Клубтарыңды басқарып, қауымдастықты дамыт.",
+    totalClubs: "Клубтар саны",
+    clubsPublished: "Жарияланған",
+    underModeration: "Модерацияда",
+    noClubs: "Әзірге клубтарың жоқ",
+    createFirstClub: "Алғашқы MUN-клубыңды құр.",
+    openClub: "Клубты ашу →",
+    clubWaiting: "Клуб модератордың тексеруін күтіп жатыр.",
+    clubNotPublished:
+      "Клуб жарияланбаған. Модераторға хабарлас.",
+
+    clubPending: "Модерацияда",
+    clubApproved: "Жарияланған",
+    clubRejected: "Қабылданбаған",
+
+    activity: "Менің белсенділігім",
+    myClubs: "Менің клубтарым",
+
+    statusLoading: "Жүктелуде...",
+    statusNotApplied: "Өтінім берілмеген",
+    statusPending: "Қарастырылуда",
+    statusApproved: "Мақұлданған",
+    statusRejected: "Қабылданбаған",
+
+    errorLoading: "Жүктеу қатесі",
+    unknownError: "Кабинетті жүктеу кезінде белгісіз қате пайда болды",
+    conferenceLoadError: "Конференцияларды жүктеу қатесі",
+    clubsLoadError: "Клубтарды жүктеу қатесі",
+
+    formatOffline: "Офлайн",
+    formatOnline: "Онлайн",
+    formatHybrid: "Аралас",
+  },
+
+  en: {
+    loading: "Checking applications and permissions...",
+    pageLabel: "MUNTRIA ORGANIZER CENTER",
+    pageTitle: "Organizer Dashboard",
+    pageDescription:
+      "Manage your roles, applications, conferences, and MUN clubs in one place.",
+    admin: "PLATFORM ADMIN",
+    rolesTitle: "My Roles & Applications",
+    rolesDescription: "Each role is submitted and approved separately.",
+
+    conferenceOrganizer: "Conference Organizer",
+    conferenceRoleDescription:
+      "Get the opportunity to create and manage your own MUN conferences.",
+    createConference: "+ Create Conference",
+    applicationPending:
+      "Your application is being reviewed by the MUNTRIA administration.",
+    applicationRejected:
+      "Your application was rejected. If you believe this was a mistake, contact the administration.",
+    apply: "Apply now →",
+
+    clubOrganizer: "Club Organizer",
+    clubRoleDescription:
+      "Start your own MUN club, bring members together, and grow the MUN community.",
+    createClub: "+ Create MUN Club",
+    clubApplicationPending:
+      "Your application for the club organizer role is under review.",
+    clubApplicationRejected:
+      "Your application was rejected. If you have any questions, contact the administration.",
+
+    conferenceManagement: "CONFERENCE MANAGEMENT",
+    conferenceManagementTitle: "Conference Management",
+    conferenceManagementDescription:
+      "Create conferences and manage your events.",
+    delegateApplications: "Delegate Applications →",
+    totalConferences: "Total Conferences",
+    published: "Published",
+    drafts: "Drafts",
+    myConferences: "My Conferences",
+    draftTab: "Drafts",
+    noDrafts: "No drafts yet",
+    noConferences: "No conferences yet",
+    createFirstConference: "Create your first MUN conference.",
+    openDraft: "Open Draft →",
+    openConference: "Open Conference →",
+
+    draft: "Draft",
+    statusPublished: "Published",
+    ongoing: "Ongoing",
+    completed: "Completed",
+    cancelled: "Cancelled",
+
+    locationNotSpecified: "Location not specified",
+    dateNotSpecified: "Date not specified",
+    format: "Format",
+
+    clubManagement: "CLUB MANAGEMENT",
+    clubManagementTitle: "MUN Club Management",
+    clubManagementDescription:
+      "Manage your clubs and grow the community.",
+    totalClubs: "Total Clubs",
+    clubsPublished: "Published",
+    underModeration: "Under Review",
+    noClubs: "You don't have any clubs yet",
+    createFirstClub: "Create your first MUN club.",
+    openClub: "Open Club →",
+    clubWaiting: "Your club is waiting for moderator review.",
+    clubNotPublished:
+      "Your club has not been published. Contact a moderator.",
+
+    clubPending: "Under Review",
+    clubApproved: "Published",
+    clubRejected: "Rejected",
+
+    activity: "My Activity",
+    myClubs: "My Clubs",
+
+    statusLoading: "Loading...",
+    statusNotApplied: "Not Applied",
+    statusPending: "Under Review",
+    statusApproved: "Approved",
+    statusRejected: "Rejected",
+
+    errorLoading: "Loading error",
+    unknownError: "An unknown error occurred while loading the dashboard",
+    conferenceLoadError: "Error loading conferences",
+    clubsLoadError: "Error loading clubs",
+
+    formatOffline: "Offline",
+    formatOnline: "Online",
+    formatHybrid: "Hybrid",
+  },
+};
+
 export default function OrganizerDashboard() {
   const router = useRouter();
+  const { language } = useLanguage();
+
+  const lang = (language || "ru") as Language;
+  const t = translations[lang] || translations.ru;
 
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -68,7 +353,6 @@ export default function OrganizerDashboard() {
           return;
         }
 
-        // Проверяем администратора платформы
         const { data: admin, error: adminError } = await supabase
           .from("platform_roles")
           .select("role")
@@ -77,7 +361,6 @@ export default function OrganizerDashboard() {
           .limit(1)
           .maybeSingle();
 
-        // Проверяем одобрение организатора конференций
         const { data: conferenceApproval, error: conferenceApprovalError } =
           await supabase
             .from("approved_organizers")
@@ -86,7 +369,6 @@ export default function OrganizerDashboard() {
             .limit(1)
             .maybeSingle();
 
-        // Проверяем заявку на организатора конференций
         const {
           data: conferenceApplication,
           error: conferenceApplicationError,
@@ -97,7 +379,6 @@ export default function OrganizerDashboard() {
           .limit(1)
           .maybeSingle();
 
-        // Проверяем отдельную заявку на организатора клуба
         const { data: clubApplication, error: clubApplicationError } =
           await supabase
             .from("club_organizer_applications")
@@ -128,7 +409,6 @@ export default function OrganizerDashboard() {
         const userIsAdmin = !!admin;
         setIsAdmin(userIsAdmin);
 
-        // Статус роли организатора конференций
         let currentConferenceStatus: ApplicationStatus = "not_applied";
 
         if (userIsAdmin || conferenceApproval) {
@@ -142,7 +422,6 @@ export default function OrganizerDashboard() {
               : "not_applied";
         }
 
-        // Статус роли организатора клуба
         let currentClubStatus: ApplicationStatus = "not_applied";
 
         if (userIsAdmin) {
@@ -167,7 +446,6 @@ export default function OrganizerDashboard() {
         const canManageClubs =
           userIsAdmin || currentClubStatus === "approved";
 
-        // Загружаем конференции
         if (canManageConferences) {
           const { data, error: conferencesError } = await supabase
             .from("conferences")
@@ -181,14 +459,13 @@ export default function OrganizerDashboard() {
 
           if (conferencesError) {
             setError(
-              `Ошибка загрузки конференций: ${conferencesError.message}`
+              `${t.conferenceLoadError}: ${conferencesError.message}`
             );
           } else {
             setConferences((data || []) as Conference[]);
           }
         }
 
-        // Загружаем клубы
         if (canManageClubs) {
           const { data, error: clubsError } = await supabase
             .from("clubs")
@@ -201,8 +478,8 @@ export default function OrganizerDashboard() {
           if (clubsError) {
             setError((previous) =>
               previous
-                ? `${previous} | Ошибка загрузки клубов: ${clubsError.message}`
-                : `Ошибка загрузки клубов: ${clubsError.message}`
+                ? `${previous} | ${t.clubsLoadError}: ${clubsError.message}`
+                : `${t.clubsLoadError}: ${clubsError.message}`
             );
           } else {
             setClubs((data || []) as Club[]);
@@ -217,7 +494,7 @@ export default function OrganizerDashboard() {
         setError(
           err instanceof Error
             ? err.message
-            : "Неизвестная ошибка загрузки кабинета"
+            : t.unknownError
         );
         setLoading(false);
       }
@@ -256,25 +533,31 @@ export default function OrganizerDashboard() {
   );
 
   const statusLabels: Record<string, string> = {
-    draft: "Черновик",
-    published: "Опубликована",
-    ongoing: "Идёт",
-    completed: "Завершена",
-    cancelled: "Отменена",
+    draft: t.draft,
+    published: t.statusPublished,
+    ongoing: t.ongoing,
+    completed: t.completed,
+    cancelled: t.cancelled,
   };
 
   const clubStatusLabels: Record<string, string> = {
-    pending: "На модерации",
-    approved: "Опубликован",
-    rejected: "Отклонён",
+    pending: t.clubPending,
+    approved: t.clubApproved,
+    rejected: t.clubRejected,
   };
 
   const applicationStatusLabels: Record<ApplicationStatus, string> = {
-    loading: "Загрузка...",
-    not_applied: "Не подана",
-    pending: "На рассмотрении",
-    approved: "Одобрена",
-    rejected: "Отклонена",
+    loading: t.statusLoading,
+    not_applied: t.statusNotApplied,
+    pending: t.statusPending,
+    approved: t.statusApproved,
+    rejected: t.statusRejected,
+  };
+
+  const formatLabels: Record<string, string> = {
+    offline: t.formatOffline,
+    online: t.formatOnline,
+    hybrid: t.formatHybrid,
   };
 
   function StatusBadge({
@@ -302,7 +585,7 @@ export default function OrganizerDashboard() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#080d18] text-white">
-        Проверяем заявки и доступы...
+        {t.loading}
       </main>
     );
   }
@@ -314,34 +597,31 @@ export default function OrganizerDashboard() {
       <section className="mx-auto max-w-6xl px-6 py-12">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-blue-400">
-            MUNTRIA ORGANIZER CENTER
+            {t.pageLabel}
           </p>
 
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">
-            Кабинет организатора
+            {t.pageTitle}
           </h1>
 
           <p className="mt-3 max-w-2xl text-gray-400">
-            Управляй своими ролями, заявками, конференциями
-            и MUN-клубами в одном месте.
+            {t.pageDescription}
           </p>
 
           {isAdmin && (
             <span className="mt-4 inline-flex rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-300">
-              PLATFORM ADMIN
+              {t.admin}
             </span>
           )}
         </div>
 
-        {/* ROLE CARDS */}
-
         <div className="mt-10">
           <h2 className="text-2xl font-bold">
-            Мои роли и заявки
+            {t.rolesTitle}
           </h2>
 
           <p className="mt-2 text-sm text-gray-400">
-            Каждая роль оформляется и одобряется отдельно.
+            {t.rolesDescription}
           </p>
 
           <div className="mt-6 grid gap-5 md:grid-cols-2">
@@ -350,7 +630,7 @@ export default function OrganizerDashboard() {
                 <div>
                   <div className="text-3xl">🌐</div>
                   <h3 className="mt-4 text-xl font-bold">
-                    Conference Organizer
+                    {t.conferenceOrganizer}
                   </h3>
                 </div>
 
@@ -358,8 +638,7 @@ export default function OrganizerDashboard() {
               </div>
 
               <p className="mt-3 min-h-[48px] text-sm leading-6 text-gray-400">
-                Получи возможность создавать собственные
-                MUN-конференции и управлять ими.
+                {t.conferenceRoleDescription}
               </p>
 
               <div className="mt-6">
@@ -368,23 +647,22 @@ export default function OrganizerDashboard() {
                     href="/organizer/create"
                     className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3 font-semibold transition hover:bg-blue-500"
                   >
-                    + Создать конференцию
+                    {t.createConference}
                   </Link>
                 ) : conferenceStatus === "pending" ? (
                   <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200">
-                    Твоя заявка рассматривается администрацией MUNTRIA.
+                    {t.applicationPending}
                   </div>
                 ) : conferenceStatus === "rejected" ? (
                   <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
-                    Твоя заявка была отклонена. Если ты считаешь,
-                    что это ошибка, обратись к администрации.
+                    {t.applicationRejected}
                   </div>
                 ) : (
                   <Link
                     href="/become-organizer"
                     className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3 font-semibold transition hover:bg-blue-500"
                   >
-                    Подать заявку →
+                    {t.apply}
                   </Link>
                 )}
               </div>
@@ -395,7 +673,7 @@ export default function OrganizerDashboard() {
                 <div>
                   <div className="text-3xl">🏛️</div>
                   <h3 className="mt-4 text-xl font-bold">
-                    Club Organizer
+                    {t.clubOrganizer}
                   </h3>
                 </div>
 
@@ -403,8 +681,7 @@ export default function OrganizerDashboard() {
               </div>
 
               <p className="mt-3 min-h-[48px] text-sm leading-6 text-gray-400">
-                Основывай собственный MUN-клуб, собирай участников
-                и развивай MUN-сообщество.
+                {t.clubRoleDescription}
               </p>
 
               <div className="mt-6">
@@ -413,24 +690,22 @@ export default function OrganizerDashboard() {
                     href="/clubs/create"
                     className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 font-semibold transition hover:bg-emerald-500"
                   >
-                    + Создать MUN-клуб
+                    {t.createClub}
                   </Link>
                 ) : clubStatus === "pending" ? (
                   <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200">
-                    Твоя заявка на роль организатора клуба
-                    находится на рассмотрении.
+                    {t.clubApplicationPending}
                   </div>
                 ) : clubStatus === "rejected" ? (
                   <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
-                    Твоя заявка была отклонена. Если у тебя
-                    есть вопросы, обратись к администрации.
+                    {t.clubApplicationRejected}
                   </div>
                 ) : (
                   <Link
                     href="/become-club-organizer"
                     className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 font-semibold transition hover:bg-emerald-500"
                   >
-                    Подать заявку →
+                    {t.apply}
                   </Link>
                 )}
               </div>
@@ -438,37 +713,44 @@ export default function OrganizerDashboard() {
           </div>
         </div>
 
-        {/* CONFERENCE MANAGEMENT */}
-
         {isConferenceOrganizer && (
           <div className="mt-16 border-t border-white/10 pt-12">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
                 <p className="text-sm uppercase tracking-[0.2em] text-blue-400">
-                  CONFERENCE MANAGEMENT
+                  {t.conferenceManagement}
                 </p>
 
                 <h2 className="mt-3 text-2xl font-bold">
-                  Управление конференциями
+                  {t.conferenceManagementTitle}
                 </h2>
 
                 <p className="mt-2 text-sm text-gray-400">
-                  Создавай конференции и управляй своими мероприятиями.
+                  {t.conferenceManagementDescription}
                 </p>
               </div>
 
-              <Link
-                href="/organizer/create"
-                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-6 py-3 font-semibold transition hover:bg-blue-500"
-              >
-                + Создать конференцию
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/organizer/applications"
+                  className="inline-flex items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 px-6 py-3 font-semibold text-blue-300 transition hover:bg-blue-500/20"
+                >
+                  {t.delegateApplications}
+                </Link>
+
+                <Link
+                  href="/organizer/create"
+                  className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-6 py-3 font-semibold transition hover:bg-blue-500"
+                >
+                  {t.createConference}
+                </Link>
+              </div>
             </div>
 
             <div className="mt-7 grid gap-5 sm:grid-cols-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
                 <p className="text-sm text-gray-400">
-                  Всего конференций
+                  {t.totalConferences}
                 </p>
                 <p className="mt-3 text-3xl font-bold">
                   {conferences.length}
@@ -477,7 +759,7 @@ export default function OrganizerDashboard() {
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
                 <p className="text-sm text-gray-400">
-                  Опубликовано
+                  {t.published}
                 </p>
                 <p className="mt-3 text-3xl font-bold text-emerald-400">
                   {publishedConferences.length}
@@ -486,7 +768,7 @@ export default function OrganizerDashboard() {
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
                 <p className="text-sm text-gray-400">
-                  Черновики
+                  {t.drafts}
                 </p>
                 <p className="mt-3 text-3xl font-bold text-amber-400">
                   {drafts.length}
@@ -503,7 +785,7 @@ export default function OrganizerDashboard() {
                     : "border-transparent text-gray-400 hover:text-white"
                 }`}
               >
-                Мои конференции ({publishedConferences.length})
+                {t.myConferences} ({publishedConferences.length})
               </button>
 
               <button
@@ -514,7 +796,7 @@ export default function OrganizerDashboard() {
                     : "border-transparent text-gray-400 hover:text-white"
                 }`}
               >
-                Черновики ({drafts.length})
+                {t.draftTab} ({drafts.length})
               </button>
             </div>
 
@@ -526,19 +808,19 @@ export default function OrganizerDashboard() {
 
                 <h3 className="mt-5 text-xl font-semibold">
                   {activeTab === "drafts"
-                    ? "Пока нет черновиков"
-                    : "Пока нет конференций"}
+                    ? t.noDrafts
+                    : t.noConferences}
                 </h3>
 
                 <p className="mt-2 text-sm text-gray-400">
-                  Создай свою первую MUN-конференцию.
+                  {t.createFirstConference}
                 </p>
 
                 <Link
                   href="/organizer/create"
                   className="mt-6 inline-block rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold hover:bg-blue-500"
                 >
-                  Создать конференцию
+                  {t.createConference}
                 </Link>
               </div>
             ) : (
@@ -561,17 +843,21 @@ export default function OrganizerDashboard() {
 
                     <div className="mt-5 space-y-2 text-sm text-gray-400">
                       <p>
-                        📍 {conference.city || "Место не указано"}
+                        📍 {conference.city || t.locationNotSpecified}
                       </p>
 
                       <p>
-                        📅 {conference.start_date || "Дата не указана"}
+                        📅 {conference.start_date || t.dateNotSpecified}
                         {conference.end_date
                           ? ` — ${conference.end_date}`
                           : ""}
                       </p>
 
-                      <p>Формат: {conference.format}</p>
+                      <p>
+                        {t.format}:{" "}
+                        {formatLabels[conference.format] ||
+                          conference.format}
+                      </p>
                     </div>
 
                     <Link
@@ -583,8 +869,8 @@ export default function OrganizerDashboard() {
                       className="mt-6 inline-flex w-full items-center justify-center rounded-xl border border-white/10 px-5 py-3 text-sm font-semibold transition hover:bg-white/[0.06]"
                     >
                       {conference.status === "draft"
-                        ? "Открыть черновик →"
-                        : "Открыть конференцию →"}
+                        ? t.openDraft
+                        : t.openConference}
                     </Link>
                   </article>
                 ))}
@@ -593,22 +879,20 @@ export default function OrganizerDashboard() {
           </div>
         )}
 
-        {/* CLUB MANAGEMENT */}
-
         {isClubOrganizer && (
           <div className="mt-16 border-t border-white/10 pt-12">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
                 <p className="text-sm uppercase tracking-[0.2em] text-emerald-400">
-                  CLUB MANAGEMENT
+                  {t.clubManagement}
                 </p>
 
                 <h2 className="mt-3 text-2xl font-bold">
-                  Управление MUN-клубами
+                  {t.clubManagementTitle}
                 </h2>
 
                 <p className="mt-2 text-sm text-gray-400">
-                  Управляй своими клубами и развивай сообщество.
+                  {t.clubManagementDescription}
                 </p>
               </div>
 
@@ -616,14 +900,14 @@ export default function OrganizerDashboard() {
                 href="/clubs/create"
                 className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-6 py-3 font-semibold transition hover:bg-emerald-500"
               >
-                + Создать MUN-клуб
+                {t.createClub}
               </Link>
             </div>
 
             <div className="mt-7 grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="text-sm text-gray-400">
-                  Всего клубов
+                  {t.totalClubs}
                 </p>
                 <p className="mt-2 text-3xl font-bold">
                   {clubs.length}
@@ -632,7 +916,7 @@ export default function OrganizerDashboard() {
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="text-sm text-gray-400">
-                  Опубликовано
+                  {t.clubsPublished}
                 </p>
                 <p className="mt-2 text-3xl font-bold text-emerald-400">
                   {publishedClubs.length}
@@ -641,7 +925,7 @@ export default function OrganizerDashboard() {
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="text-sm text-gray-400">
-                  На модерации
+                  {t.underModeration}
                 </p>
                 <p className="mt-2 text-3xl font-bold text-amber-400">
                   {pendingClubs.length}
@@ -654,18 +938,18 @@ export default function OrganizerDashboard() {
                 <div className="text-4xl">🏛️</div>
 
                 <h3 className="mt-5 text-xl font-semibold">
-                  У тебя пока нет клубов
+                  {t.noClubs}
                 </h3>
 
                 <p className="mt-2 text-sm text-gray-400">
-                  Создай свой первый MUN-клуб.
+                  {t.createFirstClub}
                 </p>
 
                 <Link
                   href="/clubs/create"
                   className="mt-6 inline-block rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold hover:bg-emerald-500"
                 >
-                  Создать MUN-клуб
+                  {t.createClub}
                 </Link>
               </div>
             ) : (
@@ -698,13 +982,13 @@ export default function OrganizerDashboard() {
                         href={`/clubs/${club.slug || club.id}`}
                         className="mt-6 inline-flex w-full items-center justify-center rounded-xl border border-white/10 px-5 py-3 text-sm font-semibold transition hover:bg-white/[0.06]"
                       >
-                        Открыть клуб →
+                        {t.openClub}
                       </Link>
                     ) : (
                       <p className="mt-5 text-sm text-gray-400">
                         {club.status === "pending"
-                          ? "Клуб ожидает проверки модератора."
-                          : "Клуб не опубликован. Обратись к модератору."}
+                          ? t.clubWaiting
+                          : t.clubNotPublished}
                       </p>
                     )}
                   </article>
@@ -714,17 +998,15 @@ export default function OrganizerDashboard() {
           </div>
         )}
 
-        {/* ACTIVITY SUMMARY */}
-
         <div className="mt-16 border-t border-white/10 pt-10">
           <h2 className="text-xl font-bold">
-            Моя активность
+            {t.activity}
           </h2>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
               <p className="text-sm text-gray-400">
-                Мои конференции
+                {t.myConferences}
               </p>
               <p className="mt-2 text-3xl font-bold">
                 {isConferenceOrganizer ? conferences.length : "—"}
@@ -733,7 +1015,7 @@ export default function OrganizerDashboard() {
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
               <p className="text-sm text-gray-400">
-                Мои клубы
+                {t.myClubs}
               </p>
               <p className="mt-2 text-3xl font-bold">
                 {isClubOrganizer ? clubs.length : "—"}
@@ -744,7 +1026,7 @@ export default function OrganizerDashboard() {
 
         {error && (
           <div className="mt-8 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-            Ошибка загрузки: {error}
+            {t.errorLoading}: {error}
           </div>
         )}
       </section>

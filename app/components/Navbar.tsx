@@ -68,32 +68,6 @@ export default function Navbar() {
     };
   }, []);
 
-  const labels = {
-    ru: {
-      profile: "Профиль",
-      login: "Войти",
-      logout: "Выйти",
-      loggingOut: "Выходим...",
-      admin: "Админ-панель",
-    },
-    kz: {
-      profile: "Профиль",
-      login: "Кіру",
-      logout: "Шығу",
-      loggingOut: "Шығу...",
-      admin: "Әкімші панелі",
-    },
-    en: {
-      profile: "Profile",
-      login: "Sign in",
-      logout: "Sign out",
-      loggingOut: "Signing out...",
-      admin: "Admin Panel",
-    },
-  };
-
-  const text = labels[language] ?? labels.en;
-
   async function handleLogout() {
     setLoggingOut(true);
 
@@ -138,7 +112,7 @@ export default function Navbar() {
                 href="/profile"
                 className="text-sm text-blue-400 transition hover:text-blue-300"
               >
-                {text.profile}
+                {t("profile")}
               </Link>
 
               {isAdmin && (
@@ -146,7 +120,7 @@ export default function Navbar() {
                   href="/admin"
                   className="text-sm font-semibold text-amber-400 hover:text-amber-300"
                 >
-                  {text.admin}
+                  {t("admin")}
                 </Link>
               )}
 
@@ -155,7 +129,7 @@ export default function Navbar() {
                 disabled={loggingOut}
                 className="text-sm text-red-400 transition hover:text-red-300 disabled:opacity-50"
               >
-                {loggingOut ? text.loggingOut : text.logout}
+                {loggingOut ? t("loading") : t("logout")}
               </button>
             </>
           )}
@@ -165,7 +139,7 @@ export default function Navbar() {
               href="/login"
               className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"
             >
-              {text.login}
+              {t("login")}
             </Link>
           )}
 
